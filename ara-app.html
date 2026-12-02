@@ -1966,6 +1966,15 @@ function viewAtt(){
 .att-card.rd-off{background:#1b7f45!important;box-shadow:none!important}.att-card.rd-off b,.att-card.rd-off span,.att-card.rd-off .stc{color:#fff!important}
 .att-card.rd-on{background:#ffe08a!important;box-shadow:inset 0 0 0 3px #d69a00!important}.att-card.rd-on b,.att-card.rd-on span{color:#3a2a00!important}
 .rd-ed{margin-top:14px;border:2px solid #e0a800;border-radius:14px;padding:12px}.rd-ed h3{margin:0 0 6px;font-size:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rd-step{margin:14px 0 6px;font-weight:800}.rd-step b{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#e0a800;color:#2b2200;margin-right:6px}.rd-day{display:flex;flex-direction:column;gap:4px}.rd-day .chip{justify-content:center}
+.rd-acc{margin:0 0 12px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);box-shadow:var(--shadow);overflow:hidden;border-left:5px solid #e0a800}
+.rd-acch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;background:none;border:0;color:var(--ink);cursor:pointer;text-align:left;font:inherit;min-height:60px}
+.rd-t{display:flex;flex-direction:column;gap:3px;font-size:18px;font-weight:800}.rd-t small{font-size:13px;font-weight:500;color:var(--ink2)}
+.rd-chev{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;background:rgba(224,168,0,.18);color:#e0a800}
+.rd-accb{padding:4px 18px 18px;border-top:1px solid var(--line)}
+.rd-acc .inp{padding:11px 12px;min-height:44px;border-radius:12px;border:1.5px solid var(--line)}
+.rd-acc .btn:not(.ghost):not(.rd-del){background:linear-gradient(180deg,#f7cf7a,#e0a800);color:#2b2200;font-weight:800;border:0}
+.rd-acc .chip{min-height:40px;padding:8px 14px}
+.rd-ed{background:rgba(224,168,0,.05)}
 .rd-car{border:2px solid var(--line);border-radius:14px;padding:12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--card)}.rd-car .inp{flex:1;min-width:140px;font-size:17px;font-weight:700}.rd-car small{color:var(--ink2);font-size:13px}.btn.rd-del{background:#fde8e6;color:#9b1c12;border:2px solid #d0382b;font-weight:700}
 .att-card.rd-skip{background:#ececec;box-shadow:inset 0 0 0 2px #c9c9c9;opacity:.8}.att-card.rd-skip span{color:#666}
 .att-card.rd-late{background:#fde8e6;box-shadow:inset 0 0 0 3px #d0382b;animation:rdb 1s infinite}.att-card.rd-late span{color:#b3261e;font-weight:700}
@@ -2037,16 +2046,21 @@ function viewRide(){
     const all=rideEntries(ds,'in','').concat(rideEntries(ds,'out','')), seen=new Set(), L=all.filter(e=>!seen.has(e.n)&&seen.add(e.n)).sort((a,b)=>a.part-b.part||a.apt.localeCompare(b.apt,'ko')||a.n.localeCompare(b.n,'ko'));
     // skip 표시는 방향별이라 연락 표시는 원본 rx로 다시 계산
     rx=`<section class="panel"><h2>오늘 연락 온 학생 표시</h2><p class="sec-sub">여기서 누르면 기사님 화면에 바로 「기다리지 않고 출발」로 나옵니다. 같은 버튼을 한 번 더 누르면 해제됩니다.</p>${L.length?L.map(e=>{ const s=(S.rx.get(ds+'_'+e.n)||{}).s||''; return `<div class="set-row" style="display:block;padding:8px 0;border-top:1px solid var(--line)"><b>${esc(e.n)}</b> <small style="color:var(--ink2)">${e.part}부 · ${esc(e.apt)}</small><div class="chips" style="margin-top:6px">${[['abs','전체 결석'],['din','직접 등원'],['dout','직접 귀가']].map(z=>`<button type="button" class="chip" data-act="rxSet" data-n="${esc(e.n)}" data-v="${z[0]}" aria-pressed="${s===z[0]}">${z[1]}</button>`).join('')}</div></div>`; }).join(''):'<div class="empty"><b>오늘 차량 학생이 없습니다</b></div>'}</section>`;
-    const W=S.rwarn;
-    set=`<section class="panel"><h2>차량 설정</h2>
-      <p class="sec-sub">차량 이름</p>${cars.map(c=>{ const nn=(S.stuInfo||[]).filter(r=>r.rc&&r.rc.on&&r.rc.car===c.id).length; return `<div class="rd-car"><input class="inp" data-rs="car" data-id="${c.id}" value="${esc(c.name)}" maxlength="20" aria-label="차량 이름"><small>타는 학생 ${nn}명</small><button type="button" class="btn sm rd-del" data-act="rideDel" data-v="${c.id}">삭제</button></div>`; }).join('')}<div class="row-actions" style="margin-top:0"><button type="button" class="btn ghost sm" data-act="rideAdd">차량 추가</button></div>
-      <p class="sec-sub" style="margin-top:14px">부별 시간 (등원 때 타는 시간대, 하원 때 타는 시간대). 시간대 끝에서 설정한 분이 지나도 탑승 표시가 없으면 경고합니다.</p>
+    const W=S.rwarn, op=S.rdOpen||{};
+    const tmN=Object.keys(S.rparts||{}).filter(k=>Object.values(S.rparts[k]||{}).some(Boolean)).length;
+    const stN=(S.stuInfo||[]).filter(r=>r.rc&&r.rc.on).length;
+    set=rdAcc('stu','학생 차량 설정','차량을 타는 학생 '+stN+'명',rdStuPanel())
+      +rdAcc('apt','아파트·위치 목록','아파트 '+(S.apts||[]).length+'곳',rdAptPanel())
+      +rdAcc('car','차량 이름',cars.map(z=>z.name).join(' · ')||'차량 없음',`${cars.map(c=>{ const nn=(S.stuInfo||[]).filter(r=>r.rc&&r.rc.on&&r.rc.car===c.id).length; return `<div class="rd-car"><input class="inp" data-rs="car" data-id="${c.id}" value="${esc(c.name)}" maxlength="20" aria-label="차량 이름"><small>타는 학생 ${nn}명</small><button type="button" class="btn sm rd-del" data-act="rideDel" data-v="${c.id}">삭제</button></div>`; }).join('')}<div class="row-actions" style="margin-top:0"><button type="button" class="btn ghost sm" data-act="rideAdd">차량 추가</button></div>
+      `)
+      +rdAcc('tm','부별 시간','시간을 넣은 부 '+tmN+'개',`<p class="sec-sub" style="margin-top:14px">부별 시간 (등원 때 타는 시간대, 하원 때 타는 시간대). 시간대 끝에서 설정한 분이 지나도 탑승 표시가 없으면 경고합니다.</p>
       <div class="scroll"><table class="tbl"><thead><tr><th>부</th><th>등원 시작</th><th>등원 끝</th><th>하원 시작</th><th>하원 끝</th></tr></thead><tbody>${[1,2,3,4,5,6,7,8].map(p=>{ const w=S.rparts[p]||{}; return `<tr><td>${p}부</td>${['is','ie','os','oe'].map(f=>`<td><input class="inp" type="time" data-rs="w" data-p="${p}" data-f="${f}" value="${esc(w[f]||'')}" aria-label="${p}부 ${f}"></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
-      <div class="field" style="margin-top:12px"><label><input type="checkbox" data-rs="won" ${W.on!==false?'checked':''}> 안 탄 학생 경고 켜기</label></div>
+      `)
+      +rdAcc('warn','안 탄 학생 경고',(W.on!==false?'켜짐 · '+(+W.min||3)+'분 뒤':'꺼짐'),`<div class="field" style="margin-top:12px"><label><input type="checkbox" data-rs="won" ${W.on!==false?'checked':''}> 안 탄 학생 경고 켜기</label></div>
       <div class="field"><label for="rsMin">경고까지 기다리는 시간 (분)</label><input class="inp n" id="rsMin" data-rs="min" inputmode="numeric" value="${+W.min||3}" style="max-width:100px"></div>
-      <div class="field"><label><input type="checkbox" data-rs="snd" ${W.snd!==false?'checked':''}> 경고 소리 내기</label></div></section>`;
+      <div class="field"><label><input type="checkbox" data-rs="snd" ${W.snd!==false?'checked':''}> 경고 소리 내기</label></div>`);
   }
-  return `<div class="form">${rdBanner()}${head}${sum}${body}${drv?'':rdStuPanel()+rdAptPanel()}${rx}${set}</div>`;
+  return `<div class="form">${rdBanner()}${head}${sum}${body}${rx}${set}</div>`;
 }
 function viewBoard(){
   if(MODE==='central') return '';
@@ -2086,13 +2100,14 @@ function rdPlaceSel(r){ const c=r.rc||{}, en=esc(r.n), A=S.apts||[], a=rdAptOf(c
   +`<div class="row-actions" style="margin-top:8px"><input class="inp" id="rdNewApt" placeholder="목록에 없으면 새 아파트 이름" maxlength="30" style="max-width:240px"><button type="button" class="btn ghost sm" data-act="rdAptNew" data-rn="${en}">새 아파트 추가</button></div>`; }
 function rdAptPanel(){ const A=S.apts||[];
   const leg=[...new Set((S.stuInfo||[]).filter(r=>r.rc&&r.rc.on&&!r.rc.ai&&(r.rc.apt||'').trim()).map(r=>r.rc.apt.trim()))].filter(n=>!A.some(a=>a.name===n));
-  return `<section class="panel"><h2>아파트·위치 목록</h2><p class="sec-sub">아파트와 타는 위치(정문·후문 등)를 한 번만 만들어 두면, 학생 설정에서 눌러 고르기만 하면 됩니다. 지도 링크를 넣으면 나중에 기사님 길 찾기에 쓰입니다.</p>
+  return `<p class="sec-sub">아파트와 타는 위치(정문·후문 등)를 한 번만 만들어 두면, 학생 설정에서 눌러 고르기만 하면 됩니다. 지도 링크를 넣으면 나중에 기사님 길 찾기에 쓰입니다.</p>
   ${A.map(a=>`<div class="rd-car" style="display:block"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="inp" data-ra="an" data-id="${a.id}" value="${esc(a.name)}" maxlength="30" aria-label="아파트 이름"><button type="button" class="btn sm rd-del" data-act="raDel" data-v="${a.id}">삭제</button></div>
    ${(a.pts||[]).map(z=>`<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><input class="inp" data-ra="pn" data-id="${a.id}" data-pid="${z.id}" value="${esc(z.n)}" maxlength="20" style="max-width:130px" aria-label="위치 이름"><input class="inp" data-ra="pm" data-id="${a.id}" data-pid="${z.id}" value="${esc(z.m||'')}" placeholder="지도 링크나 주소 (나중에 넣어도 됩니다)" style="flex:1;min-width:150px" aria-label="지도 링크"><button type="button" class="btn ghost sm" data-act="rpDel" data-v="${a.id}" data-pid="${z.id}" aria-label="위치 삭제">✕</button></div>`).join('')}
    <div class="row-actions" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="rpAdd" data-v="${a.id}">위치 추가</button></div></div>`).join('')||'<p class="sec-sub">아직 없습니다.</p>'}
   <div class="row-actions"><input class="inp" id="raNew" placeholder="새 아파트 이름" maxlength="30" style="max-width:240px"><button type="button" class="btn sm" data-act="raAdd">아파트 추가</button></div>
-  ${leg.length?`<div class="row-actions"><button type="button" class="btn ghost sm" data-act="raMig">예전에 적은 아파트 ${leg.length}곳을 목록으로 만들기</button></div>`:''}</section>`; }
-function rdStuPanel(){ return `<section class="panel"><h2>학생 차량 설정</h2><p class="sec-sub">이름을 입력해 학생을 고른 뒤, 차례대로 정합니다. 바꾸면 바로 저장됩니다.</p><input class="inp" id="rideQ" placeholder="학생 이름 검색" value="${esc(S.rideQ||'')}" autocomplete="off" style="max-width:280px"><div id="rideRes" style="margin-top:10px">${rdRes()}</div><div id="rideEd">${rdEditor()}</div></section>`; }
+  ${leg.length?`<div class="row-actions"><button type="button" class="btn ghost sm" data-act="raMig">예전에 적은 아파트 ${leg.length}곳을 목록으로 만들기</button></div>`:''}`; }
+function rdAcc(k,t,sm,inner){ const o=!!(S.rdOpen||{})[k]; return `<section class="rd-acc${o?' open':''}"><button type="button" class="rd-acch" data-act="rdAcc" data-v="${k}" aria-expanded="${o}"><span class="rd-t">${t}<small>${esc(sm)}</small></span><span class="rd-chev" aria-hidden="true">${o?'−':'+'}</span></button>${o?`<div class="rd-accb">${inner}</div>`:''}</section>`; }
+function rdStuPanel(){ return `<p class="sec-sub">이름을 입력해 학생을 고른 뒤, 차례대로 정합니다. 바꾸면 바로 저장됩니다.</p><input class="inp" id="rideQ" placeholder="학생 이름 검색" value="${esc(S.rideQ||'')}" autocomplete="off" style="max-width:280px"><div id="rideRes" style="margin-top:10px">${rdRes()}</div><div id="rideEd">${rdEditor()}</div>`; }
 document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id==='rideQ'){ S.rideQ=t.value; const r=document.getElementById('rideRes'); if(r) r.innerHTML=rdRes(); } },true);
 function rideChange(t){
   if(t.dataset.rc){ const r=stuRec(t.dataset.rn||S.sg.n); r.rc=r.rc||{on:true}; if(t.dataset.rc==='apt') r.rc.apt=t.value.trim(); else if(t.dataset.rc==='pt') r.rc.pt=t.value.trim(); else if(t.dataset.rc==='tm') r.rc.tm=t.value||''; else if(t.dataset.rc==='p'){ r.rc.p=r.rc.p||{}; if(+t.value) r.rc.p[t.dataset.d]=+t.value; else delete r.rc.p[t.dataset.d]; } saveStuInfo(); toast('저장했습니다.'); if(t.dataset.rn) setTimeout(render,0); return; }
@@ -2120,7 +2135,8 @@ function rideAct(a,v,b){
     case 'rdApt': { const r=stuRec(b.dataset.rn); r.rc=r.rc||{on:true}; r.rc.ai=v; r.rc.pp=''; saveStuInfo(); render(); return; }
     case 'rdPlace': { const r=stuRec(b.dataset.rn); r.rc=r.rc||{on:true}; r.rc.pp=v; saveStuInfo(); render(); return; }
     case 'rdAptNew': { const el=document.getElementById('rdNewApt'), nm=(el&&el.value||'').trim(); if(!nm){ toast('아파트 이름을 적어 주세요.',true); return; } S.apts=S.apts||[]; let a=S.apts.find(z=>z.name===nm); if(!a){ a={id:rdNid(S.apts,'a'),name:nm,pts:[{id:'p1',n:'정문',m:''},{id:'p2',n:'후문',m:''}]}; S.apts.push(a); saveRcfg(); } const r=stuRec(b.dataset.rn); r.rc=r.rc||{on:true}; r.rc.ai=a.id; r.rc.pp=''; saveStuInfo(); render(); return; }
-    case 'rdPick': S.rideEd=b.dataset.rn; if(b.dataset.go){ S.rideQ=b.dataset.rn; go('ride'); } else render(); return;
+    case 'rdAcc': S.rdOpen=S.rdOpen||{}; S.rdOpen[v]=!S.rdOpen[v]; render(); return;
+    case 'rdPick': S.rideEd=b.dataset.rn; if(b.dataset.go){ S.rideQ=b.dataset.rn; S.rdOpen=S.rdOpen||{}; S.rdOpen.stu=true; go('ride'); } else render(); return;
     case 'rdDay': { const r=stuRec(b.dataset.rn); r.rc=r.rc||{on:true}; r.rc.p=r.rc.p||{}; if(+r.rc.p[v]>0) delete r.rc.p[v]; else { const o=Object.values(r.rc.p).find(x=>+x>0); r.rc.p[v]=+o||1; } saveStuInfo(); render(); return; }
     case 'rdPt': { const r=stuRec(b.dataset.rn); r.rc=r.rc||{on:true}; r.rc.pt=v; saveStuInfo(); render(); return; }
     case 'rideAdd': { const ids=S.cars.map(c=>c.id); let i=1; while(ids.includes('c'+i)) i++; S.cars.push({id:'c'+i,name:(S.cars.length+1)+'호차'}); saveRcfg(); render(); return; }
@@ -5284,7 +5300,7 @@ document.addEventListener('click',ev=>{
     case 'stuRm': { const n=S.sg.n; if(!n) break; if(S.stConfirm!==n+':del'){ S.stConfirm=n+':del'; render(); clearTimeout(S._sdT); S._sdT=setTimeout(()=>{ if(S.stConfirm===n+':del'){ S.stConfirm=''; if(S.view==='stu') render(); } },5000); break; } clearTimeout(S._sdT); stuDelDo(n); break; }
     case 'sgBack': if(!navBack()){ S.sg.n=null; S.stConfirm=''; render(); } break;
     case 'sgK': S.sgK=v; render(); break;
-    case 'rideDay': case 'rideK': case 'rideDir': case 'rideMk': case 'rideAdd': case 'rideDel': case 'rdPick': case 'raAdd': case 'raDel': case 'rpAdd': case 'rpDel': case 'raMig': case 'rdApt': case 'rdPlace': case 'rdAptNew': case 'rdDay': case 'rdPt': case 'rideTap': case 'rideUndo': case 'rxSet': case 'rcOn': case 'rcM': case 'rcCar': case 'rideSnd': case 'rideFs': rideAct(a,v,b); break;
+    case 'rideDay': case 'rideK': case 'rideDir': case 'rideMk': case 'rideAdd': case 'rideDel': case 'rdPick': case 'rdAcc': case 'raAdd': case 'raDel': case 'rpAdd': case 'rpDel': case 'raMig': case 'rdApt': case 'rdPlace': case 'rdAptNew': case 'rdDay': case 'rdPt': case 'rideTap': case 'rideUndo': case 'rxSet': case 'rcOn': case 'rcM': case 'rcCar': case 'rideSnd': case 'rideFs': rideAct(a,v,b); break;
     case 'attK': S.attK=v; S.attArm=''; render(); break;
     case 'attDay': S.attD=v==='0'?todayStr():addDays(S.attD||todayStr(),+v); S.attArm=''; render(); break;
     case 'attTap': { const ds=S.attD||todayStr(), kk=(b&&b.dataset&&b.dataset.k)||S.attK; writeAtt(ds,kk,(doc,dd)=>{ const x=doc.days[dd]=doc.days[dd]||{p:[],l:[]}; x.p=x.p||[]; x.l=x.l||[]; if(x.p.includes(v)||x.l.includes(v)){ x.p=x.p.filter(z=>z!==v); x.l=x.l.filter(z=>z!==v); S.attWho=v; } else { x.p.push(v); if(x.r){ delete x.r[v]; if(!Object.keys(x.r).length) delete x.r; } if(S.attWho===v) S.attWho=''; } }); render(); break; }

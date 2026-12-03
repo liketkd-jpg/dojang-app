@@ -4605,7 +4605,7 @@ function selBody(){
 function selBoard(){ const P=PRO(); return `<section class="panel"><h2>이름 검색</h2>${nsInp('selQ',P.sq)}</section><div id="selWrap">${selBody()}</div>`; }
 /* ---------- 본부: 전 도장 승급 현황 ---------- */
 function promoLog(){ const out=[]; S.stuInfo.forEach(r=>(r.hist||[]).forEach(h=>{ if(h&&h.to&&h.dt) out.push({n:r.n,f:h.from||'',t:h.to,k:h.k||'',dt:h.dt,m:h.m||''}); })); out.sort((a,b)=>String(b.dt).localeCompare(String(a.dt))); return out; }
-function promoSync(){ if(MODE==='central'||!S.db||!S.loaded) return; const list=promoLog(), cd=gkCands(), exl=xmList().map(x=>({n:x.n,k:x.ex.kind,dt:x.ex.dt,s:x.ex.ok?'ok':x.ex.fin})), h=JSON.stringify([list,cd,exl]); if(h===S._promoH) return; S._promoH=h; persist('promo/log',()=>S.db.doc('promo/log').set({d:LOCK.id,list,cand:gkCands().map(x=>({n:x.n,b:x.b,g:x.g,c:x.c,rest:x.rest,since:x.since})),ex:exl,n:list.length,at:new Date().toISOString()})); }
+function promoSync(){ if(MODE==='central'||isDriver()||!S.db||!S.loaded) return; const list=promoLog(), cd=gkCands(), exl=xmList().map(x=>({n:x.n,k:x.ex.kind,dt:x.ex.dt,s:x.ex.ok?'ok':x.ex.fin})), h=JSON.stringify([list,cd,exl]); if(h===S._promoH) return; S._promoH=h; persist('promo/log',()=>S.db.doc('promo/log').set({d:LOCK.id,list,cand:gkCands().map(x=>({n:x.n,b:x.b,g:x.g,c:x.c,rest:x.rest,since:x.since})),ex:exl,n:list.length,at:new Date().toISOString()})); }
 const promoGrp=t=>{ t=String(t||''); if(/^\d+단$/.test(t)) return '단'; if(t.startsWith('4품')) return '4품'; const m=/^(\d)품/.exec(t); if(m) return m[1]+'품'; return '유급자'; };
 function viewPromoCentral(){
   const ds=S.filter==='all'?S.cfg.dojangs.map(d=>d.id):[S.filter], Y=String(S.year), mm=String(S.month).padStart(2,'0');

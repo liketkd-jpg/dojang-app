@@ -1994,6 +1994,8 @@ function viewAtt(){
 .rd-col .rd-apt{margin:10px 0 6px;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.rd-col .rd-apt .chip{min-height:30px;padding:3px 10px;font-size:12px}
 .rd-col .att-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}.rd-col .att-card{min-height:0;padding:8px 6px;border-radius:14px;gap:3px}.rd-col .att-card .sg-av{width:38px;height:38px;font-size:15px}.rd-col .att-card b{font-size:15px}.rd-col .att-card span{font-size:11.5px;text-align:center}
 .rd-col .rd-mini .chip{min-height:26px;padding:2px 8px;font-size:11px}
+.rd-sum.cmp{margin-left:0;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.rd-sum.cmp span{flex-direction:column;align-items:center;gap:0;padding:4px 2px;font-size:11px;text-align:center}.rd-sum.cmp b{font-size:20px}
+.rd-bar.rd-bd{padding:8px 10px!important;gap:8px}.rd-bar.rd-bd input[type=date]{min-height:36px;max-width:140px}.rd-bar.rd-bd .btn,.rd-bar.rd-bd .chip,.rd-bar.rd-bd .seg button{min-height:36px}
 .rd-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start}.rd-two .panel{margin:0!important}
 .rd-ban{background:#fde8e6;color:#8c1d16;border:2px solid #d0382b;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-weight:600}
 .bd{background:#0b1220;color:#fff;border-radius:16px;padding:18px}.bd h2{margin:0;font-size:clamp(22px,3vw,40px);color:#fff}
@@ -2052,13 +2054,13 @@ function viewRide(){
   if(!cars.some(c=>c.id===S.rideK)) S.rideK=(cars[0]||{}).id||'';
   const k=S.rideK;
   let sumH='';
-  const head0=(sum)=>`<section class="panel rd-bar"><div class="row-actions" style="align-items:center"><button type="button" class="btn ghost sm" data-act="rideDay" data-v="-1" aria-label="전날">◀</button><input class="inp" type="date" id="rideDate" value="${esc(ds)}" style="max-width:170px" aria-label="날짜"><b>${wd}요일</b><button type="button" class="btn ghost sm" data-act="rideDay" data-v="1" aria-label="다음날">▶</button><button type="button" class="btn ghost sm" data-act="rideDay" data-v="0">오늘</button></div>
+  const head0=(sum)=>`<section class="panel rd-bar${drv?' rd-bd':''}"><div class="row-actions" style="align-items:center"><button type="button" class="btn ghost sm" data-act="rideDay" data-v="-1" aria-label="전날">◀</button><input class="inp" type="date" id="rideDate" value="${esc(ds)}" style="max-width:170px" aria-label="날짜"><b>${wd}요일</b><button type="button" class="btn ghost sm" data-act="rideDay" data-v="1" aria-label="다음날">▶</button><button type="button" class="btn ghost sm" data-act="rideDay" data-v="0">오늘</button></div>
     ${cars.length?`<div class="chips">${cars.map(c=>`<button type="button" class="chip" data-act="rideK" data-v="${c.id}" aria-pressed="${c.id===k}">${esc(c.name)}</button>`).join('')}</div>`:''}${rdDirSeg(dir)}
-    <div class="row-actions"><button type="button" class="btn ghost sm" data-act="go" data-v="board">전광판</button><button type="button" class="btn ghost sm" data-act="rideSnd">경고음</button></div>${sum||''}</section>`;
+    ${drv?'':'<div class="row-actions"><button type="button" class="btn ghost sm" data-act="go" data-v="board">전광판</button><button type="button" class="btn ghost sm" data-act="rideSnd">경고음</button></div>'}${sum||''}</section>`;
   const head=head0('');
   if(!cars.length) return `<div class="form">${head}<section class="panel"><h2>차량을 먼저 만들어 주세요</h2><p class="sec-sub">${drv?'원장님께 차량 설정을 요청해 주세요.':'차량을 만든 뒤, 원생 화면의 「차량 이용」에서 학생마다 차량·아파트·요일별 부를 정합니다.'}</p>${drv?'':'<div class="row-actions"><button type="button" class="btn" data-act="rideMk">차량 2대 만들기 (1호차·2호차)</button></div>'}</section></div>`;
   const ents=rideEntries(ds,dir,k), cnt={on:0,off:0,wait:0,skip:0}; ents.forEach(e=>{ const s=rideSt(e,ds,dir); cnt[s==='late'?'wait':s]++; });
-  const sum=`<div class="rd-sum"><span class="g"><b>${cnt.on}</b>차에 탐</span><span class="g"><b>${cnt.off}</b>하차</span><span class="w"><b>${cnt.wait}</b>아직 안 탐</span><span><b>${cnt.skip}</b>안 기다림</span></div>`;
+  const sum=`<div class="rd-sum${drv?' cmp':''}"><span class="g"><b>${cnt.on}</b>차에 탐</span><span class="g"><b>${cnt.off}</b>하차</span><span class="w"><b>${cnt.wait}</b>아직 안 탐</span><span><b>${cnt.skip}</b>안 기다림</span></div>`;
   const hm=t=>hhmm(t);
   const memoOf=e=>{ const m=rdMemo(ds,e.n); return m?`<div class="rd-memo">📝 ${esc(m)}</div>`:''; };
   const mini=(e,extra)=>`<div class="rd-mini">${extra||''}<button type="button" class="chip" data-act="rdMemo" data-v="${esc(e.n)}">메모</button>${e.tmp?`<button type="button" class="chip" data-act="rdAddDel" data-v="${esc(e.n)}">추가 취소</button>`:''}</div>`;
@@ -2081,7 +2083,7 @@ function viewRide(){
     const tmN=Object.keys(S.rparts||{}).filter(k=>Object.values(S.rparts[k]||{}).some(Boolean)).length;
     const stN=(S.stuInfo||[]).filter(r=>r.rc&&r.rc.on).length;
     stuH=rdPn('학생 차량 설정','차량을 타는 학생 '+stN+'명',rdStuPanel());
-    set=rdPn('차량','',`${cars.map(c=>{ const nn=(S.stuInfo||[]).filter(r=>r.rc&&r.rc.on&&r.rc.car===c.id).length; return `<div class="rd-car"><input class="inp" data-rs="car" data-id="${c.id}" value="${esc(c.name)}" maxlength="20" aria-label="차량 이름"><small>타는 학생 ${nn}명</small><button type="button" class="btn sm rd-del" data-act="rideDel" data-v="${c.id}">삭제</button></div>`; }).join('')}<div class="row-actions" style="margin-top:0"><button type="button" class="btn ghost sm" data-act="rideAdd">차량 추가</button></div>
+    set=ckPanel()+rdPn('차량','',`${cars.map(c=>{ const nn=(S.stuInfo||[]).filter(r=>r.rc&&r.rc.on&&r.rc.car===c.id).length; return `<div class="rd-car"><input class="inp" data-rs="car" data-id="${c.id}" value="${esc(c.name)}" maxlength="20" aria-label="차량 이름"><small>타는 학생 ${nn}명</small><button type="button" class="btn sm rd-del" data-act="rideDel" data-v="${c.id}">삭제</button></div>`; }).join('')}<div class="row-actions" style="margin-top:0"><button type="button" class="btn ghost sm" data-act="rideAdd">차량 추가</button></div>
       `)+rdPn('아파트·위치 목록','',rdAptPanel())+rdPn('부별 시간','',`<p class="sec-sub" style="margin-top:14px">부별 시간 (등원 때 타는 시간대, 하원 때 타는 시간대). 시간대 끝에서 설정한 분이 지나도 탑승 표시가 없으면 경고합니다.</p>
       <div class="scroll"><table class="tbl"><thead><tr><th>부</th><th>등원 시작</th><th>등원 끝</th><th>하원 시작</th><th>하원 끝</th></tr></thead><tbody>${[1,2,3,4,5,6,7,8].map(p=>{ const w=S.rparts[p]||{}; return `<tr><td>${p}부</td>${['is','ie','os','oe'].map(f=>`<td><input class="inp" type="time" data-rs="w" data-p="${p}" data-f="${f}" value="${esc(w[f]||'')}" aria-label="${p}부 ${f}"></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>
       `)+rdPn('안 탄 학생 경고','',`<div class="field" style="margin-top:12px"><label><input type="checkbox" data-rs="won" ${W.on!==false?'checked':''}> 안 탄 학생 경고 켜기</label></div>
@@ -2093,7 +2095,7 @@ function viewRide(){
   if(tab==='cfg') return `<div class="rd-wrap">${tabs}<p class="sec-sub" style="margin:0 2px">처음에 한 번 정해 두는 설정입니다. 차량, 아파트, 부 시간, 경고를 정합니다.</p><div class="form">${set}</div></div>`;
   if(tab==='stu') return `<div class="rd-wrap">${tabs}${stuH}</div>`;
   const brand=drv?`<div class="rd-brand">${rdLogo(46)}<div><b>${esc(rdDj())} 차량</b><small>${esc((cars.find(c=>c.id===k)||{}).name||'')} · ${dir==='in'?'등원':'하원'}</small></div></div>`:'';
-  return `<div class="rd-wrap">${tabs}${brand}${rdBanner()}${head0(sum)}${body}<div class="rd-two">${addP}${log}${rx}</div></div>`;
+  return `<div class="rd-wrap">${tabs}${brand}${rdBanner()}${head0(sum)}${body}<div class="rd-two">${addP}${log}${rx}</div>${drv?'<div class="row-actions"><button type="button" class="btn ghost sm" data-act="rideSnd">경고음 켜기·시험</button></div>':''}</div>`;
 }
 function viewBoard(){
   if(MODE==='central') return '';
@@ -2139,6 +2141,23 @@ function rdAptPanel(){ const A=S.apts||[];
   <p class="sec-sub" style="margin-top:14px">여러 아파트를 한 번에 넣으려면 쉼표(,)나 줄바꿈으로 나누어 적으세요. 정문·후문이 자동으로 만들어집니다.</p>
   <div class="row-actions"><textarea class="inp" id="raNew" rows="2" placeholder="예: 퍼스트파크, 송일초, 더 스타" style="max-width:340px"></textarea><button type="button" class="btn sm" data-act="raAdd">아파트 추가</button></div>
   ${leg.length?`<div class="row-actions"><button type="button" class="btn ghost sm" data-act="raMig">예전에 적은 아파트 ${leg.length}곳을 목록으로 만들기</button></div>`:''}`; }
+
+/* ---- 관장 출근 기록: 도장 컴퓨터로 지정된 기기에서만, 하루 첫 열기 때 한 번 ---- */
+const CK_KEY='ks_dojang_pc';
+const ckIsPc=()=>{ try{ return localStorage.getItem(CK_KEY)==='1'; }catch(e){ return false; } };
+const ckId=ds=>'checkin/'+ds.replace(/-/g,'');
+function ckRun(){ try{
+  if(MODE==='central'||isDriver()||!S.db||!S.loaded||!ckIsPc()) return;
+  const ds=todayStr(); if(S.ckDone===ds||S.ckBusy) return; S.ckBusy=true;
+  S.db.doc(ckId(ds)).get().then(sn=>{ if(sn.exists){ S.ckDone=ds; S.ckBusy=false; return; }
+    const at=new Date().toISOString(); return Promise.resolve(S.db.doc(ckId(ds)).set({d:ds,at,by:'pc'})).then(()=>{ S.ckDone=ds; S.ckBusy=false; S.ck=S.ck||{}; S.ck[ds]=at; toast('관장 출근이 기록되었습니다 ('+hhmm(at)+')'); if(S.view==='ride') render(); }); }).catch(()=>{ S.ckBusy=false; });
+}catch(e){ S.ckBusy=false; } }
+function ckLoad(){ if(!S.db||S.ckLoading) return; S.ckLoading=true; Promise.resolve(S.db.collection('checkin').get()).then(sn=>{ const m={}; sn.docs.forEach(d=>{ const v=d.data(); if(v&&v.d) m[v.d]=v.at; }); S.ck=m; S.ckLoading=false; S.ckLoadedAt=Date.now(); if(S.view==='ride') render(); }).catch(()=>{ S.ckLoading=false; S.ckLoadedAt=Date.now(); }); }
+function ckPanel(){ if(!S.ck&&!S.ckLoading&&!S.ckLoadedAt) setTimeout(ckLoad,0);
+  const m=S.ck||{}, days=Object.keys(m).sort().reverse().slice(0,14), pc=ckIsPc(), WD=['일','월','화','수','목','금','토'];
+  return rdPn('관장 출근 기록','도장 컴퓨터에서 앱을 하루 처음 열면 그 시각이 한 번만 기록됩니다.',`<div class="field" style="margin-top:12px"><b>이 기기: ${pc?'도장 컴퓨터로 지정됨 ✔':'도장 컴퓨터가 아님 (기록 안 함)'}</b><p class="sec-sub">휴대폰이나 집 컴퓨터에서는 지정하지 마세요. 출근 기록은 도장 컴퓨터에서만 남기는 것이 좋습니다.</p><div class="row-actions"><button type="button" class="btn ${pc?'ghost ':''}sm" data-act="ckPc">${pc?'도장 컴퓨터 지정 해제':'이 기기를 도장 컴퓨터로 지정'}</button><button type="button" class="btn ghost sm" data-act="ckLoad">기록 새로고침</button></div></div>
+   ${days.length?`<table class="tbl"><thead><tr><th>날짜</th><th>출근 시각</th></tr></thead><tbody>${days.map(d=>`<tr><td>${esc(d)} (${WD[new Date(d+'T00:00:00').getDay()]})</td><td>${hhmm(m[d])}</td></tr>`).join('')}</tbody></table>`:'<p class="sec-sub">아직 기록이 없습니다.</p>'}`); }
+setInterval(ckRun,10000);
 function rdPn(t,sm,inner){ return `<section class="panel rd-pn"><h2>${t}</h2>${sm?`<p class="sec-sub">${esc(sm)}</p>`:''}${inner}</section>`; }
 function rdAcc(k,t,sm,inner){ const o=!!(S.rdOpen||{})[k]; return `<section class="rd-acc${o?' open':''}"><button type="button" class="rd-acch" data-act="rdAcc" data-v="${k}" aria-expanded="${o}"><span class="rd-t">${t}<small>${esc(sm)}</small></span><span class="rd-chev" aria-hidden="true">${o?'−':'+'}</span></button>${o?`<div class="rd-accb">${inner}</div>`:''}</section>`; }
 function rdStuPanel(){ return `<p class="sec-sub">이름을 입력해 학생을 고른 뒤, 차례대로 정합니다. 바꾸면 바로 저장됩니다.</p><input class="inp" id="rideQ" placeholder="학생 이름 검색" value="${esc(S.rideQ||'')}" autocomplete="off" style="max-width:280px"><div id="rideRes" style="margin-top:10px">${rdRes()}</div><div id="rideEd">${rdEditor()}</div>`; }
@@ -2158,6 +2177,8 @@ function rideChange(t){
 function rideAct(a,v,b){
   const ds=S.rideD||todayStr(), dir=S.rideDir||'in', k=S.rideK;
   switch(a){
+    case 'ckPc': { try{ if(ckIsPc()) localStorage.removeItem(CK_KEY); else localStorage.setItem(CK_KEY,'1'); }catch(e){ toast('이 기기에서는 지정할 수 없습니다.',true); return; } S.ckDone=''; toast(ckIsPc()?'이 기기를 도장 컴퓨터로 지정했습니다.':'지정을 해제했습니다.'); ckRun(); render(); return; }
+    case 'ckLoad': S.ckLoading=false; ckLoad(); return;
     case 'rideDay': S.rideD=v==='0'?todayStr():addDays(ds,+v); render(); return;
     case 'rideK': S.rideK=v; render(); return;
     case 'rideDir': S.rideDir=v; render(); return;
@@ -5365,7 +5386,7 @@ document.addEventListener('click',ev=>{
     case 'stuRm': { const n=S.sg.n; if(!n) break; if(S.stConfirm!==n+':del'){ S.stConfirm=n+':del'; render(); clearTimeout(S._sdT); S._sdT=setTimeout(()=>{ if(S.stConfirm===n+':del'){ S.stConfirm=''; if(S.view==='stu') render(); } },5000); break; } clearTimeout(S._sdT); stuDelDo(n); break; }
     case 'sgBack': if(!navBack()){ S.sg.n=null; S.stConfirm=''; render(); } break;
     case 'sgK': S.sgK=v; render(); break;
-    case 'rideDay': case 'rideK': case 'rideDir': case 'rideMk': case 'rideAdd': case 'rideDel': case 'rdPick': case 'rdMemo': case 'rdSoon': case 'rdAddGo': case 'rdAddDel': case 'rdTab': case 'rdAcc': case 'raAdd': case 'raOpen': case 'raDel': case 'rpAdd': case 'rpDel': case 'raMig': case 'rdApt': case 'rdPlace': case 'rdAptNew': case 'rdDay': case 'rdPt': case 'rideTap': case 'rideUndo': case 'rxSet': case 'rcOn': case 'rcM': case 'rcCar': case 'rideSnd': case 'rideFs': rideAct(a,v,b); break;
+    case 'rideDay': case 'rideK': case 'rideDir': case 'rideMk': case 'rideAdd': case 'rideDel': case 'rdPick': case 'rdMemo': case 'rdSoon': case 'rdAddGo': case 'rdAddDel': case 'rdTab': case 'rdAcc': case 'ckPc': case 'ckLoad': case 'raAdd': case 'raOpen': case 'raDel': case 'rpAdd': case 'rpDel': case 'raMig': case 'rdApt': case 'rdPlace': case 'rdAptNew': case 'rdDay': case 'rdPt': case 'rideTap': case 'rideUndo': case 'rxSet': case 'rcOn': case 'rcM': case 'rcCar': case 'rideSnd': case 'rideFs': rideAct(a,v,b); break;
     case 'attK': S.attK=v; S.attArm=''; render(); break;
     case 'attDay': S.attD=v==='0'?todayStr():addDays(S.attD||todayStr(),+v); S.attArm=''; render(); break;
     case 'attTap': { const ds=S.attD||todayStr(), kk=(b&&b.dataset&&b.dataset.k)||S.attK; writeAtt(ds,kk,(doc,dd)=>{ const x=doc.days[dd]=doc.days[dd]||{p:[],l:[]}; x.p=x.p||[]; x.l=x.l||[]; if(x.p.includes(v)||x.l.includes(v)){ x.p=x.p.filter(z=>z!==v); x.l=x.l.filter(z=>z!==v); S.attWho=v; } else { x.p.push(v); if(x.r){ delete x.r[v]; if(!Object.keys(x.r).length) delete x.r; } if(S.attWho===v) S.attWho=''; } }); render(); break; }

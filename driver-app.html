@@ -2389,7 +2389,7 @@ function viewPlink(){
 
 /* ---- 기사님 로그인 만들기 (아이디·비밀번호) ---- */
 const DRV_URL='https://liketkd-jpg.github.io/dojang-app/driver-app.html';
-async function drvCall(body){ const r=await window.sbClient().functions.invoke('driver-admin',{body}); if(r.error){ let m=''; try{ const j=await r.error.context.json(); m=j.error||''; }catch(e){} if(!m&&/not found|404|Failed to send|fetch/i.test(String(r.error.message||''))) m='NOSETUP'; throw new Error(m||r.error.message||'실패'); } if(r.data&&r.data.error) throw new Error(r.data.error); return r.data; }
+async function drvCall(body){ const r=await window.sbClient().functions.invoke('quick-api',{body}); if(r.error){ let m=''; try{ const j=await r.error.context.json(); m=j.error||''; }catch(e){} if(!m&&/not found|404|Failed to send|fetch/i.test(String(r.error.message||''))) m='NOSETUP'; throw new Error(m||r.error.message||'실패'); } if(r.data&&r.data.error) throw new Error(r.data.error); return r.data; }
 function drvMsg(e){ const m=String((e&&e.message)||e); return m==='NOSETUP'?'기사님 로그인 만들기가 아직 켜지지 않았습니다. 서버에 「driver-admin」 함수를 한 번 만들어야 합니다. (안내를 받아 진행해 주세요)':m.slice(0,100); }
 function drvPanel(){
   if(MODE==='central'||isDriver()) return '';

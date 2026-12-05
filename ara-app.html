@@ -46,8 +46,8 @@ function makeDb(c){
     }catch(e){ console.error(e); }
   }).subscribe();
   async function fetchCol(col){
-    var out=[], from=0, step=1000;
-    for(;;){ var r=await c.from('docs').select('path,data').eq('dojang',D).like('path',col+'/%').order('path').range(from,from+step-1); if(r.error) throw mkErr(r.error); var rows=r.data||[]; out=out.concat(rows); if(rows.length<step) break; from+=step; }
+    var out=[], from=0, step=(col==='photo'?10:1000);
+    for(;;){ var r=null, tries=0; for(;;){ r=await c.from('docs').select('path,data').eq('dojang',D).like('path',col+'/%').order('path').range(from,from+step-1); if(!r.error) break; if(++tries>=4) throw mkErr(r.error); await new Promise(function(ok){ setTimeout(ok,1500*tries); }); } var rows=r.data||[]; out=out.concat(rows); if(rows.length<step) break; from+=step; }
     return out;
   }
   async function fetchDoc(p){ var r=await c.from('docs').select('data').eq('dojang',D).eq('path',p).maybeSingle(); if(r.error) throw mkErr(r.error); return r.data?r.data.data:undefined; }

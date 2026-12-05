@@ -964,7 +964,7 @@ let LANG_ALLOW=(MODE==='central');
 const langPref=()=>{ try{ const v=localStorage.getItem('kk_lang'); if(LANGS.includes(v)) return v; }catch(e){} return 'ko'; };
 let LANG=(()=>{ if(!LANG_ALLOW) return 'ko'; try{ const v=localStorage.getItem('kk_lang'); if(LANGS.includes(v)) return v; }catch(e){} return 'ko'; })();
 const I18N={
-'대시보드':['Dashboard','Übersicht','总览'],'수납':['Payments','Zahlungen','收费'],'각종 신청':['Applications','Anmeldungen','各类申请'],'심사':['Belt Tests','Prüfungen','升段考核'],
+'대시보드':['Dashboard','Übersicht','总览'],'수납':['Payments','Zahlungen','收费'],'각종 신청 및 수납':['Applications & Payments','Anmeldungen & Zahlungen','申请与收费'],'각종 신청':['Applications','Anmeldungen','各类申请'],'심사':['Belt Tests','Prüfungen','升段考核'],
 '빠른 입력':['Quick Entry','Schnelleingabe','快速录入'],'월 정산':['Monthly Close','Monatsabschluss','月结算'],'인원':['Members','Mitglieder','人数'],'연간표':['Annual Table','Jahrestabelle','年度表'],
 '입력 내역':['Entries','Buchungen','录入记录'],'사용 설명서':['Guide','Anleitung','使用说明'],'설정':['Settings','Einstellungen','设置'],'원생':['Students','Schüler','学员'],
 '출석':['Attendance','Anwesenheit','考勤'],'용품':['Supplies','Ausrüstung','用品'],'영수증':['Receipts','Belege','收据'],'파트타임':['Part-time','Teilzeit','兼职'],
@@ -1015,7 +1015,7 @@ function setLang(c){ if(!LANGS.includes(c)||!LANG_ALLOW) return; LANG=c; try{ lo
 const NAV0 = [['dash','대시보드'],['pay','수납'],['apply','각종 신청'],['promo','심사'],['add','빠른 입력'],['bulk','월 정산'],['people','인원'],['table','연간표'],['ledger','입력 내역'],['manual','사용 설명서'],['settings','설정']];
 const NAV_RCV=['rcv','영수증'];
 const NAV0D=NAV0.flatMap(n=>n[0]==='pay'?[n,['fin','재무']]:[n]);
-const NAV = MODE==='central'?[NAV0[0],['sup','용품'],...NAV0.filter(n=>n[0]!=='apply'&&n[0]!=='promo'&&n[0]!=='gk'&&n[0]!=='add'&&n[0]!=='settings'&&n[0]!=='dash').flatMap(n=>n[0]==='pay'?[n,['promo','승급 현황']]:[n]),['payroll','급여'],['settings','설정']]:[NAV0[0],['stu','원생'],['att','출석'],['ride','차량'],['board','전광판'],['plink','학부모'],['sup','용품'],...NAV0D.filter(n=>n[0]!=='settings'&&n[0]!=='add'&&n[0]!=='dash'&&n[0]!=='bulk'&&n[0]!=='ledger'),['pt','파트타임'],['settings','설정']];
+const NAV = MODE==='central'?[NAV0[0],['sup','용품'],...NAV0.filter(n=>n[0]!=='apply'&&n[0]!=='promo'&&n[0]!=='gk'&&n[0]!=='add'&&n[0]!=='settings'&&n[0]!=='dash').flatMap(n=>n[0]==='pay'?[n,['promo','승급 현황']]:[n]),['payroll','급여'],['settings','설정']]:[NAV0[0],['stu','원생'],['att','출석'],['ride','차량'],['board','전광판'],['plink','학부모'],['sup','용품'],...NAV0D.map(n=>n[0]==='pay'?['pay','각종 신청 및 수납']:n).filter(n=>n[0]!=='settings'&&n[0]!=='add'&&n[0]!=='dash'&&n[0]!=='bulk'&&n[0]!=='ledger'),['pt','파트타임'],['settings','설정']];
 const TAB_MAIN = MODE==='central'?['dash','sup','pay','bulk','people']:['dash','stu','att','ride','pay'];
 if(LOCK) DEF_CFG.dojangs=[LOCK];
 const BRAND_NAMES={d1:'아크리아점',d2:'에스파이브점',d3:'글로벌 프로지오점',d4:'아라점'};

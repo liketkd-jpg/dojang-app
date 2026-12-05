@@ -82,7 +82,7 @@ function loginUi(c){
     box.id='sbLogin'; box.setAttribute('role','dialog'); box.setAttribute('aria-modal','true');
     box.style.cssText='position:fixed;inset:0;z-index:99999;background:#15171c;color:#f3f1ea;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif';
     box.innerHTML='<form novalidate style="width:100%;max-width:360px;display:grid;gap:12px"><h1 style="margin:0 0 4px;font-size:22px;font-weight:700">'+(window.SB_TITLE||'도장 장부')+'</h1><p style="margin:0 0 8px;color:#b9b6ab;font-size:14px">원장님 이메일로 로그인해 주세요.</p>'
-      +'<label style="font-size:13px">이메일<input id="sbEm" type="email" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px 12px;border-radius:8px;border:1px solid #4a4d57;background:#1f2229;color:inherit;font-size:16px"></label>'
+      +'<label style="font-size:13px">아이디 또는 이메일<input id="sbEm" type="text" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px 12px;border-radius:8px;border:1px solid #4a4d57;background:#1f2229;color:inherit;font-size:16px"></label>'
       +'<label style="font-size:13px">비밀번호<input id="sbPw" type="password" autocomplete="current-password" style="display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px 12px;border-radius:8px;border:1px solid #4a4d57;background:#1f2229;color:inherit;font-size:16px"></label>'
       +'<p id="sbMsg" role="alert" style="margin:0;min-height:20px;font-size:13px;color:#ff9b8a"></p>'
       +'<button id="sbGo" type="submit" style="padding:12px;border:0;border-radius:8px;background:#e7cf91;color:#1a1a1a;font-size:16px;font-weight:700;cursor:pointer">로그인</button></form>';
@@ -90,7 +90,7 @@ function loginUi(c){
     var f=box.querySelector('form'), msg=box.querySelector('#sbMsg'), go=box.querySelector('#sbGo');
     f.addEventListener('submit',async function(ev){ ev.preventDefault(); msg.textContent=''; if(!box.querySelector('#sbEm').value.trim()||!box.querySelector('#sbPw').value){ msg.textContent='이메일과 비밀번호를 모두 입력해 주세요.'; return; } go.disabled=true; go.textContent='확인하는 중…';
       var hang=setTimeout(function(){ msg.textContent='응답이 늦습니다. 인터넷 상태를 확인하고 잠시 뒤 다시 눌러 주세요.'; },12000);
-      try{ var r=await c.auth.signInWithPassword({email:box.querySelector('#sbEm').value.trim(),password:box.querySelector('#sbPw').value}); clearTimeout(hang);
+      try{ var r=await c.auth.signInWithPassword({email:(function(v){ return v.indexOf('@')<0?v+'@driver.kickstart.app':v; })(box.querySelector('#sbEm').value.trim()),password:box.querySelector('#sbPw').value}); clearTimeout(hang);
         if(r.error){ msg.textContent=/Invalid login/i.test(r.error.message||'')?'이메일이나 비밀번호가 맞지 않습니다.':'로그인하지 못했습니다. ('+(r.error.message||'')+')'; go.disabled=false; go.textContent='로그인'; return; }
         var ok=await checkStaff(c); if(!ok){ await c.auth.signOut(); msg.textContent='이 이메일은 사용 권한이 없습니다. 원장님께 문의해 주세요.'; go.disabled=false; go.textContent='로그인'; return; }
         box.remove(); resolve(true);
@@ -2380,15 +2380,39 @@ function viewPlink(){
   const won=n=>n>0?Number(n).toLocaleString('ko-KR')+'원':'무료';
   const flist=(P.forms||[]).filter(f=>f.open).map(f=>{ const A=(P.apps||[]).filter(x=>x.form_id===f.id); return `<div class="card" style="margin-top:8px;padding:12px"><b>${esc(f.title)}</b> <span class="badge">${esc(f.kind)}</span> <span class="badge">${won(f.fee)}</span>${f.due?` <span class="badge">마감 ${esc(f.due)}</span>`:''}<div style="font-size:14px;margin-top:4px">학부모 신청 ${A.length}명 · 입금 확인 ${A.filter(x=>x.status==='paid').length}명</div></div>`; }).join('')||`<p class="note">${P.loaded?'학부모 앱에 올라간 신청이 없습니다.':'불러오는 중…'}</p>`;
   const forms=`<section class="panel"><h2>학부모 앱에 올라간 신청</h2><p class="sec-sub">신청은 평소처럼 <b>각종 신청 → 새 신청 만들기</b>에서 만드세요. 만든 신청 안에서 「학부모 앱에 올리기」를 누르면 여기와 학부모 앱의 「신청」 탭에 나옵니다. 학부모가 신청하면 그 신청의 명단과 수납에 자동으로 들어갑니다.</p>${flist}</section>`;
-  return forms+`<section class="panel"><h2>학부모 연결 번호</h2><p class="sec-sub">학생을 고르고 「번호 만들기」를 누르면 6자리 번호가 나옵니다. 학부모님께 문자로 보내 주세요. 학부모 앱에서 이 번호를 넣으면 내 아이 소식만 보입니다.</p>
+  return forms+drvPanel()+`<section class="panel"><h2>학부모 연결 번호</h2><p class="sec-sub">학생을 고르고 「번호 만들기」를 누르면 6자리 번호가 나옵니다. 학부모님께 문자로 보내 주세요. 학부모 앱에서 이 번호를 넣으면 내 아이 소식만 보입니다.</p>
     <input id="plQ" type="search" placeholder="학생 이름 검색" value="${esc(P.q||'')}" autocomplete="off" style="width:100%;min-height:46px;font-size:16px"><div id="plList" style="margin:8px 0;max-height:220px;overflow:auto">${plListHtml()}</div><div class="row-actions" style="gap:8px;align-items:center"><b>${P.sel?esc(P.sel):'학생을 눌러 고르세요'}</b><button type="button" class="btn" data-act="plMake">번호 만들기</button></div>${code}</section>
   <section class="panel"><h2>학부모 공지 올리기</h2><p class="sec-sub">올리면 이 도장 학부모 앱에 바로 보입니다. 마감일을 넣으면 앱 위쪽 띠에 남은 날짜가 나옵니다.</p>
     <div style="display:grid;gap:8px"><input id="plT" placeholder="제목" maxlength="60" style="min-height:44px;font-size:16px"><textarea id="plB" rows="4" placeholder="내용" style="font-size:16px"></textarea><label style="font-size:14px">마감일(선택) <input id="plDue" type="date" style="min-height:40px"></label><div><span style="font-size:14px">안내문·포스터 사진(선택)</span>${imgBox(P.img,'plImgDel')}<input id="plImg" type="file" accept="image/*" style="display:block;margin-top:6px;font-size:15px"></div><div class="row-actions"><button type="button" class="btn" data-act="plNotice">공지 올리기</button></div></div>
     ${P.err?`<p class="note" style="color:#cf3340">${esc(P.err)}</p>`:''}<h3 style="margin-top:16px">올린 공지</h3>${list}</section>`;
 }
+
+/* ---- 기사님 로그인 만들기 (아이디·비밀번호) ---- */
+const DRV_URL='https://liketkd-jpg.github.io/dojang-app/driver-app.html';
+async function drvCall(body){ const r=await window.sbClient().functions.invoke('driver-admin',{body}); if(r.error){ let m=''; try{ const j=await r.error.context.json(); m=j.error||''; }catch(e){} if(!m&&/not found|404|Failed to send|fetch/i.test(String(r.error.message||''))) m='NOSETUP'; throw new Error(m||r.error.message||'실패'); } if(r.data&&r.data.error) throw new Error(r.data.error); return r.data; }
+function drvMsg(e){ const m=String((e&&e.message)||e); return m==='NOSETUP'?'기사님 로그인 만들기가 아직 켜지지 않았습니다. 서버에 「driver-admin」 함수를 한 번 만들어야 합니다. (안내를 받아 진행해 주세요)':m.slice(0,100); }
+function drvPanel(){
+  if(MODE==='central'||isDriver()) return '';
+  const D=S.drv||(S.drv={list:null,busy:false,last:null,err:''});
+  if(D.list===null&&!D.busy){ D.busy=true; drvCall({act:'list'}).then(r=>{ D.list=r.list||[]; D.err=''; }).catch(e=>{ D.list=[]; D.err=drvMsg(e); }).finally(()=>{ D.busy=false; if(S.view==='plink'&&!document.querySelector('#drvN:focus')) render(); }); }
+  const last=D.last?`<div class="card" style="margin-top:12px;padding:16px;text-align:center"><div style="font-size:14px;opacity:.8">${esc(D.last.name||'기사님')} 로그인 정보</div><div style="font-size:15px;margin-top:8px">아이디</div><div style="font-size:30px;font-weight:800;letter-spacing:2px;color:#c8941a">${esc(D.last.id)}</div><div style="font-size:15px;margin-top:6px">비밀번호</div><div style="font-size:30px;font-weight:800;letter-spacing:3px;color:#c8941a">${esc(D.last.pw)}</div><div style="font-size:13px;opacity:.8;margin-top:6px">비밀번호는 지금만 보입니다. 꼭 복사해 두세요.</div><div class="row-actions" style="justify-content:center;margin-top:10px"><button type="button" class="btn sm" data-act="plDrvCopy">안내 문구 복사</button></div></div>`:'';
+  const list=(D.list||[]).length?D.list.map(x=>`<div class="card" style="margin-top:8px;padding:12px"><b>${esc(x.name||'기사님')}</b> <span class="badge">${esc(x.id)}</span><div class="row-actions" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="plDrvReset" data-v="${esc(x.email)}" data-n="${esc(x.name||'')}">비밀번호 새로 만들기</button><button type="button" class="btn ghost sm" data-act="plDrvDel" data-v="${esc(x.email)}">삭제</button></div></div>`).join(''):`<p class="note">${D.list===null?'불러오는 중…':'만든 기사님 로그인이 없습니다.'}</p>`;
+  return `<section class="panel"><h2>기사님 로그인 만들기</h2><p class="sec-sub">기사님 이름을 적고 「만들기」를 누르면 아이디와 비밀번호가 나옵니다. 기사님께 알려 드리세요. 기사님은 <b>기사님 앱</b>(${esc(DRV_URL)})을 열어 그 아이디와 비밀번호로 한 번 로그인하면 됩니다.</p><div style="display:grid;gap:8px"><input id="drvN" placeholder="기사님 이름 (예: 김기사)" maxlength="20" value="${esc(D.nm||'')}" style="min-height:44px;font-size:16px"><button type="button" class="btn" data-act="plDrvMake">아이디·비밀번호 만들기</button></div>${D.err?`<p class="note" style="color:#cf3340">${esc(D.err)}</p>`:''}${last}<h3 style="margin-top:16px">만든 기사님 로그인</h3>${list}</section>`;
+}
+async function drvAct(a,v,b){
+  const D=S.drv||(S.drv={list:null,busy:false,last:null,err:''});
+  try{
+    if(a==='plDrvCopy'){ const x=D.last; if(!x) return; const t=`[${rdDj()}] ${x.name||'기사님'} 차량 앱 로그인\n앱 주소: ${DRV_URL}\n아이디: ${x.id}\n비밀번호: ${x.pw}\n(크롬으로 열어 로그인한 뒤, 점 세 개 메뉴에서 「설치」를 눌러 주세요)`; evCopy(t).then(ok=>toast(ok?'복사했습니다.':'복사하지 못했습니다.',!ok)); return; }
+    if(a==='plDrvMake'){ const nm=((document.getElementById('drvN')||{}).value||'').trim(); if(!nm){ toast('기사님 이름을 적어 주세요.',true); return; } D.nm=nm; const r=await drvCall({act:'create',name:nm}); D.last={id:r.id,pw:r.pw,name:nm}; D.nm=''; D.list=null; D.err=''; render(); return; }
+    if(a==='plDrvReset'){ if(!confirm('비밀번호를 새로 만들까요? 기존 비밀번호는 못 씁니다.')) return; const r=await drvCall({act:'reset',email:v}); D.last={id:r.id,pw:r.pw,name:(b&&b.dataset&&b.dataset.n)||''}; render(); return; }
+    if(a==='plDrvDel'){ if(!confirm('이 기사님 로그인을 지울까요? 더는 로그인할 수 없습니다.')) return; await drvCall({act:'delete',email:v}); D.list=null; toast('지웠습니다.'); render(); return; }
+  }catch(e){ D.err=drvMsg(e); toast('실패: '+D.err.slice(0,60),true); render(); }
+}
+
 async function plAct(a,v,b){
   const P=S.pl, $v=id=>((document.getElementById(id)||{}).value||'').trim();
   try{
+    if(a.indexOf('plDrv')===0){ await drvAct(a,v,b); return; }
     if(a==='plImgDel'){ P.img=''; render(); return; }
     if(a==='plPick'){ P.sel=v; P.code=''; render(); return; }
     if(a==='plMake'){ const n=P.sel||''; if(!n){ toast('학생을 먼저 골라 주세요.',true); return; }
@@ -5631,7 +5655,7 @@ document.addEventListener('click',ev=>{
     case 'sgBack': if(!navBack()){ S.sg.n=null; S.stConfirm=''; render(); } break;
     case 'sgK': S.sgK=v; render(); break;
     case 'rideDay': case 'rideK': case 'rideDir': case 'rideMk': case 'rideAdd': case 'rideDel': case 'rdPick': case 'rdMemo': case 'rdSoon': case 'rdAddGo': case 'rdAddDel': case 'rdTab': case 'rdAcc': case 'ckPc': case 'ckLoad': case 'scClear': case 'rdOpenTv': case 'rdCopyTv': case 'rdQr': case 'impTxt': case 'impGo': case 'impNo': case 'raAdd': case 'raOpen': case 'raDel': case 'rpAdd': case 'rpDel': case 'raMig': case 'rdApt': case 'rdPlace': case 'rdAptNew': case 'rdDay': case 'rdPt': case 'rideTap': case 'rideUndo': case 'rxSet': case 'rcOn': case 'rcM': case 'rcCar': case 'rideSnd': case 'rideFs': rideAct(a,v,b); break;
-    case 'plPick': case 'plMake': case 'plCopy': case 'plNotice': case 'plDel': case 'plImgDel': case 'plForm': case 'plPaid': case 'plUnpaid': case 'plAppDel': case 'plFOpen': case 'plFDel': plAct(a,v,b); break;
+    case 'plDrvMake': case 'plDrvReset': case 'plDrvDel': case 'plDrvCopy': case 'plPick': case 'plMake': case 'plCopy': case 'plNotice': case 'plDel': case 'plImgDel': case 'plForm': case 'plPaid': case 'plUnpaid': case 'plAppDel': case 'plFOpen': case 'plFDel': plAct(a,v,b); break;
     case 'attK': S.attK=v; S.attArm=''; render(); break;
     case 'attDay': S.attD=v==='0'?todayStr():addDays(S.attD||todayStr(),+v); S.attArm=''; render(); break;
     case 'attTap': { const ds=S.attD||todayStr(), kk=(b&&b.dataset&&b.dataset.k)||S.attK; writeAtt(ds,kk,(doc,dd)=>{ const x=doc.days[dd]=doc.days[dd]||{p:[],l:[]}; x.p=x.p||[]; x.l=x.l||[]; if(x.p.includes(v)||x.l.includes(v)){ x.p=x.p.filter(z=>z!==v); x.l=x.l.filter(z=>z!==v); S.attWho=v; } else { x.p.push(v); if(x.r){ delete x.r[v]; if(!Object.keys(x.r).length) delete x.r; } if(S.attWho===v) S.attWho=''; } }); render(); break; }

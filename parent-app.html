@@ -475,6 +475,8 @@ document.addEventListener('click',e=>{
   if(a==='ob'){ obStep=0; ob(); return; }
   if(a==='rbGo'||a==='rbAdd'){ rbRedeem(a); return; }
   if(a==='rbOut'){ rbOut(); return; }
+  if(a==='rbPushOn'){ rbPushOn(); return; }
+  if(a==='rbPushOff'){ rbPushOff(); return; }
   if(SH[a]) SH[a]();
 });
 $('#scrim').addEventListener('click',closeSheet);
@@ -490,6 +492,41 @@ function rbMsg(t){ const m=$('#rbMsg'); if(m) m.textContent=t||''; }
 function gate(){
   $('#obHost').innerHTML=`<div class="ob"><div class="mid">${MARK(64)}<h1>우리 아이<br>연결하기</h1><p>도장에서 알려 드린 6자리 연결 번호를 입력해 주세요. 우리 아이 소식만 볼 수 있습니다.</p><input id="rbCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="연결 번호 6자리" aria-label="연결 번호"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:22px;margin-top:10px"></p></div><button class="btn gold full" data-act="rbGo">연결하기</button></div>`;
 }
+const VAPID_PUB='BMgVxrAaNzp3H6TKQES55b8V9ay_kUX5nN12st1BGB_Woqh7H4Q8gEjZeXi9Su_5TTAfaCKdMRvMqPkX3lPmQfk';
+RB.push={state:'unknown'};
+const b64u=b=>{ const p='='.repeat((4-b.length%4)%4), r=(b+p).replace(/-/g,'+').replace(/_/g,'/'), raw=atob(r); return Uint8Array.from([...raw].map(c=>c.charCodeAt(0))); };
+async function rbPushCheck(){
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){ RB.push.state='unsupported'; return; }
+    if(Notification.permission==='denied'){ RB.push.state='denied'; return; }
+    const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription();
+    RB.push.state=(sub&&Notification.permission==='granted')?'on':'off';
+  }catch(e){ RB.push.state='unsupported'; }
+}
+async function rbPushOn(){
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)){ toast('이 브라우저에서는 알림을 지원하지 않습니다'); return; }
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted'){ RB.push.state=perm==='denied'?'denied':'off'; render(); toast('알림이 허용되지 않았습니다'); return; }
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
+    const j=sub.toJSON(), u=await sb.auth.getUser(), uid=u&&u.data&&u.data.user&&u.data.user.id;
+    const r=await sb.from('push_subs').upsert({endpoint:j.endpoint,user_id:uid,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'endpoint'});
+    if(r.error) throw r.error;
+    RB.push.state='on'; render(); toast('알림이 켜졌습니다');
+  }catch(e){ toast('알림을 켜지 못했습니다'); }
+}
+async function rbPushOff(){
+  try{ const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription(); if(sub){ await sb.from('push_subs').delete().eq('endpoint',sub.endpoint); await sub.unsubscribe(); } }catch(e){}
+  RB.push.state='off'; render(); toast('알림을 껐습니다');
+}
+const pushCard=()=>{ const st=RB.push.state;
+  if(st==='unsupported') return `<section class="pad mt"><div class="card"><div class="lab">알림</div><p class="when" style="margin:6px 0 0">이 브라우저에서는 알림을 받을 수 없습니다. 아이폰은 사파리에서 「홈 화면에 추가」한 앱으로 열어 주세요.</p></div></section>`;
+  if(st==='denied') return `<section class="pad mt"><div class="card"><div class="lab">알림</div><p class="when" style="margin:6px 0 0">알림이 차단되어 있습니다. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.</p></div></section>`;
+  if(st==='on') return `<section class="pad mt"><div class="card"><div class="lab">알림 켜짐</div><p class="when" style="margin:6px 0 12px">탑승·하차 소식이 이 휴대폰으로 옵니다.</p><button class="btn full" data-act="rbPushOff">알림 끄기</button></div></section>`;
+  return `<section class="pad mt"><div class="card live"><div class="lab">알림</div><p class="msg">탑승·하차 소식을 알림으로 받으세요.</p><p class="when" style="margin:6px 0 14px">앱을 열지 않아도 휴대폰에 알림이 뜹니다.</p><button class="btn gold full" data-act="rbPushOn">알림 받기</button></div></section>`;
+};
 RB.feed={}; RB.fAt=0;
 const rbToday=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const rbHm=iso=>{ const d=new Date(iso); return isNaN(d)?'':d.getHours()+'시 '+String(d.getMinutes()).padStart(2,'0')+'분'; };
@@ -530,8 +567,8 @@ function realRender(){
   const soon=`<section class="pad mt"><div class="card live"><div class="lab">곧 연결됩니다</div><p class="msg">출석과 승급 심사표는 차례로 연결됩니다. 차량 소식은 홈에서 바로 볼 수 있습니다.</p><p class="when">먼저 도장 공지를 이 앱에서 받아 보세요.</p></div></section>`;
   let view;
   if(S.tab==='notices') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">공지<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section><div class="list" style="margin:16px 20px 0">${NOTICES.length?nrows():'<p class="sub" style="padding:20px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
-  else if(S.tab==='me') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${soon}<div class="sec"><h2>자녀 더 연결하기</h2></div><section class="pad"><div class="card"><p class="when" style="margin:0 0 10px">형제·자매가 있으면 새 연결 번호를 넣어 주세요.</p><input id="rbCode" inputmode="numeric" maxlength="6" placeholder="연결 번호 6자리" style="width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(16,28,68,.7);color:var(--ivory);font:inherit;font-size:17px"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:20px;margin:8px 0"></p><button class="btn gold full" data-act="rbAdd">연결하기</button></div></section><section class="pad" style="margin-top:14px"><button class="btn full" data-act="rbOut">이 기기에서 연결 끊기</button></section><p class="when" style="text-align:center;margin:22px 0 0;padding-bottom:110px">앱 버전 r5 · 연결된 자녀 ${KIDS.length}명</p></div>`;
-  else view=`<div class="tab">${NOTICES.length?tickHtml():''}<section class="greet"><div class="date">${d.getMonth()+1}월 ${d.getDate()}일 ${wk}요일</div><h1 class="name">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${rideCard(k)}<div class="sec"><h2>공지</h2></div><div class="list" style="margin:0 20px">${NOTICES.length?nrows():'<p class="sub" style="padding:10px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
+  else if(S.tab==='me') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${pushCard()}${soon}<div class="sec"><h2>자녀 더 연결하기</h2></div><section class="pad"><div class="card"><p class="when" style="margin:0 0 10px">형제·자매가 있으면 새 연결 번호를 넣어 주세요.</p><input id="rbCode" inputmode="numeric" maxlength="6" placeholder="연결 번호 6자리" style="width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(16,28,68,.7);color:var(--ivory);font:inherit;font-size:17px"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:20px;margin:8px 0"></p><button class="btn gold full" data-act="rbAdd">연결하기</button></div></section><section class="pad" style="margin-top:14px"><button class="btn full" data-act="rbOut">이 기기에서 연결 끊기</button></section><p class="when" style="text-align:center;margin:22px 0 0;padding-bottom:110px">앱 버전 r6 · 연결된 자녀 ${KIDS.length}명</p></div>`;
+  else view=`<div class="tab">${NOTICES.length?tickHtml():''}<section class="greet"><div class="date">${d.getMonth()+1}월 ${d.getDate()}일 ${wk}요일</div><h1 class="name">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${rideCard(k)}${RB.push.state==='on'?'':pushCard()}<div class="sec"><h2>공지</h2></div><div class="list" style="margin:0 20px">${NOTICES.length?nrows():'<p class="sub" style="padding:10px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
   const tabs=[['home','홈','home'],['notices','공지','info'],['me','내 아이','kid']];
   $('#app').innerHTML=barHtml()+view+`<nav class="tabs" aria-label="메뉴">${tabs.map(t=>`<button data-act="tab" data-v="${t[0]}" ${S.tab===t[0]?'aria-current="page"':''}>${ic(t[2])}<span>${t[1]}</span></button>`).join('')}</nav>`;
   startTick();
@@ -545,7 +582,7 @@ async function rbLoad(){
   const n=await sb.from('parent_notices').select('*').in('dojang',[...new Set(L.map(x=>x.dojang))]).order('created_at',{ascending:false});
   RB.all=((n&&n.data)||[]).map(x=>({k:x.due?'마감':'안내',t:x.title,b:x.body||'',due:x.due||null,dj:x.dojang}));
   TODAY=new Date(new Date().toDateString());
-  S.kid=Math.min(S.kid,KIDS.length-1); RB.ready=true; $('#obHost').innerHTML=''; await rbFeed(); render();
+  await rbPushCheck(); S.kid=Math.min(S.kid,KIDS.length-1); RB.ready=true; $('#obHost').innerHTML=''; await rbFeed(); render();
 }
 async function rbRedeem(a){
   const c=rbRead(); if(c.length!==6){ rbMsg('연결 번호 6자리를 입력해 주세요.'); return; }

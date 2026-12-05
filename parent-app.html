@@ -465,6 +465,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) { if(e.target.id==='scrim') closeSheet(); return; }
   const a=b.dataset.act, v=b.dataset.v;
   if(a==='tab'){ S.tab=v; render(); window.scrollTo(0,0); return; }
+  if(a==='kid'&&REAL&&KIDS.length<2){ S.tab='me'; render(); window.scrollTo(0,0); toast('아래에서 자녀를 더 연결할 수 있습니다'); return; }
   if(a==='kid'){ S.kid=(S.kid+1)%KIDS.length; toast(KIDS[S.kid].name+' 학생으로 바꿨습니다'); render(); return; }
   if(a==='stage'){ S.stage=v; render(); return; }
   if(a==='sw'){ S.sw[v]=!S.sw[v]; render(); return; }
@@ -519,7 +520,7 @@ async function rbRedeem(a){
   rbMsg('확인하는 중…');
   const r=await sb.rpc('redeem_parent_code',{p_code:c});
   if(r.error){ rbMsg(String(r.error.message||'연결하지 못했습니다.').slice(0,60)); return; }
-  S.tab='home'; await rbLoad(); toast('연결되었습니다');
+  S.tab='home'; await rbLoad(); const ix=KIDS.findIndex(k=>r.data&&k.name===r.data.child&&k.dojang===r.data.dojang); if(ix>=0){ S.kid=ix; render(); } toast((r.data&&r.data.child?r.data.child+' 학생이 ':'')+'연결되었습니다');
 }
 async function rbOut(){ if(!confirm('이 기기에서 연결을 끊을까요? 다시 보려면 새 연결 번호가 필요합니다.')) return; try{ await sb.auth.signOut(); }catch(e){} location.reload(); }
 async function rbBoot(){

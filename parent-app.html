@@ -549,6 +549,16 @@ function rideCard(k){
   return `<section class="pad mt"><div class="card live"><div class="lab">${lab}</div><p class="msg">${esc(msg)}</p><p class="when">${esc(when)}</p></div></section>`;
 }
 RB.forms=[]; RB.apps=[]; RB.fsel=null;
+function rbZoom(src){ const d=document.createElement('div'); d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.94);display:grid;place-items:center;overflow:auto;touch-action:pinch-zoom pan-x pan-y'; d.innerHTML='<img alt="안내문 사진" style="max-width:100%;max-height:100%;object-fit:contain"><button type="button" style="position:fixed;top:14px;right:14px;min-height:44px;padding:0 18px;border-radius:12px;background:#fff;color:#111;font-weight:700">닫기</button>'; d.querySelector('img').src=src; d.addEventListener('click',()=>d.remove()); document.body.appendChild(d); }
+async function rbPic(table,dj,id){
+  const h=$('#rbPic'); if(!h) return;
+  try{ const r=await sb.from(table).select('img').eq('dojang',dj).eq('id',id).maybeSingle(); const u=r&&r.data&&r.data.img; const h2=$('#rbPic'); if(!h2) return;
+    if(!u){ h2.remove(); return; }
+    h2.innerHTML='<img alt="안내문 사진" style="width:100%;border-radius:12px;display:block">'; const im=h2.querySelector('img'); im.src=u; h2.style.cursor='zoom-in'; h2.onclick=()=>rbZoom(u);
+    const t=document.createElement('p'); t.className='when'; t.style.margin='6px 0 0'; t.textContent='사진을 누르면 크게 볼 수 있습니다.'; h2.appendChild(t);
+  }catch(e){ const h3=$('#rbPic'); if(h3) h3.remove(); }
+}
+const picHold=()=>'<div id="rbPic" class="when" style="margin:14px 0">사진 불러오는 중…</div>';
 const won=n=>n>0?Number(n).toLocaleString('ko-KR')+'원':'무료';
 const dd=x=>x?(new Date(x+'T00:00:00+09:00').getMonth()+1)+'월 '+(new Date(x+'T00:00:00+09:00').getDate())+'일':'';
 const myApp=(f,kid)=>RB.apps.find(a=>a.dojang===f.dojang&&a.form_id===f.id&&a.child===kid&&a.status!=='cancel');
@@ -556,7 +566,7 @@ const fexp=f=>f.due&&f.due<rbToday();
 async function rbForms(){
   try{
     const dj=[...new Set(KIDS.map(x=>x.dojang))];
-    const f=await sb.from('parent_forms').select('*').in('dojang',dj).eq('open',true).order('created_at',{ascending:false});
+    const f=await sb.from('parent_forms').select('dojang,id,kind,title,body,event_date,fee,bank,due,cap,open,created_at,has_img').in('dojang',dj).eq('open',true).order('created_at',{ascending:false});
     const a=await sb.from('parent_apps').select('*');
     if(!f.error&&f.data){ const x=JSON.stringify(f.data)+JSON.stringify(a.data||[]); const y=JSON.stringify(RB.forms)+JSON.stringify(RB.apps); RB.forms=f.data; RB.apps=(a&&a.data)||[]; return x!==y; }
   }catch(e){}
@@ -576,7 +586,8 @@ function rbForm(i){
   if(a) foot=`<p class="meta" style="margin:16px 0 8px">${a.status==='paid'?'입금이 확인되었습니다. 참가가 확정되었습니다.':'신청이 접수되었습니다. 아래 계좌로 입금해 주시면 도장에서 확인 후 확정합니다.'}</p>${a.status==='applied'?`<button class="btn full" data-act="rbCancel" data-v="${a.id}">신청 취소</button>`:''}`;
   else if(fexp(f)) foot='<p class="meta" style="margin:16px 0 0">신청 기간이 지났습니다.</p>';
   else foot=`<div style="margin:18px 0 6px"><span class="meta">결제 방법</span></div><div class="list" style="margin:8px 0 14px"><div class="row"><span class="ic">${ic('check')}</span><div><b>계좌이체</b><span>신청 뒤 안내 계좌로 입금</span></div></div><button class="row" data-act="rbCard"><span class="ic" style="opacity:.5">${ic('mail')}</span><div style="opacity:.55"><b>카드 결제</b><span>준비 중입니다</span></div></button></div><button class="btn gold full" data-act="rbApply">${esc(k.name)} 신청하기</button>`;
-  sheet(`<span class="chip">${esc(f.kind)}</span><h2 style="margin-top:12px">${esc(f.title)}</h2><p class="meta" style="margin-top:2px">${won(f.fee)}${f.event_date?' · '+esc(f.event_date):''}${f.due?' · 신청 마감 '+dd(f.due):''}</p>${f.body?body(f.body):''}${bank}${foot}`);
+  sheet(`<span class="chip">${esc(f.kind)}</span><h2 style="margin-top:12px">${esc(f.title)}</h2><p class="meta" style="margin-top:2px">${won(f.fee)}${f.event_date?' · '+esc(f.event_date):''}${f.due?' · 신청 마감 '+dd(f.due):''}</p>${f.body?body(f.body):''}${f.has_img?picHold():''}${bank}${foot}`);
+  if(f.has_img) rbPic('parent_forms',f.dojang,f.id);
 }
 async function rbApply(){
   const f=RB.fsel, k=KIDS[S.kid]; if(!f) return;
@@ -598,8 +609,8 @@ async function rbFeed(){
     const n={}; f.data.forEach(x=>{ n[x.dojang+'|'+x.child+'|'+x.kind]=x; });
     let changed=JSON.stringify(n)!==JSON.stringify(RB.feed); RB.feed=n;
     const dj=[...new Set(KIDS.map(x=>x.dojang))];
-    const nn=await sb.from('parent_notices').select('*').in('dojang',dj).order('created_at',{ascending:false});
-    if(!nn.error&&nn.data){ const all=nn.data.map(x=>({k:x.due?'마감':'안내',t:x.title,b:x.body||'',due:x.due||null,dj:x.dojang})); if(JSON.stringify(all)!==JSON.stringify(RB.all)){ RB.all=all; changed=true; } }
+    const nn=await sb.from('parent_notices').select('dojang,id,title,body,due,created_at,has_img').in('dojang',dj).order('created_at',{ascending:false});
+    if(!nn.error&&nn.data){ const all=nn.data.map(x=>({k:x.due?'마감':'안내',t:x.title,b:x.body||'',due:x.due||null,dj:x.dojang,i:x.id,hi:!!x.has_img})); if(JSON.stringify(all)!==JSON.stringify(RB.all)){ RB.all=all; changed=true; } }
     if(await rbForms()&&S.tab==='apply') changed=true;
     if(changed&&(S.tab==='home'||S.tab==='apply')&&!document.querySelector('.ob')&&!$('#sheet').classList.contains('on')) render();
   }catch(e){}
@@ -615,7 +626,7 @@ function realRender(){
   let view;
   if(S.tab==='notices') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">공지<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section><div class="list" style="margin:16px 20px 0">${NOTICES.length?nrows():'<p class="sub" style="padding:20px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
   else if(S.tab==='apply') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">신청<span>.</span></h1><p class="sub">${esc(k.name)} · ${esc(DOJANG)}</p></section><div class="list" style="margin:16px 20px 0">${frows(kd,k.name)}</div></div>`;
-  else if(S.tab==='me') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${pushCard()}${soon}<div class="sec"><h2>자녀 더 연결하기</h2></div><section class="pad"><div class="card"><p class="when" style="margin:0 0 10px">형제·자매가 있으면 새 연결 번호를 넣어 주세요.</p><input id="rbCode" inputmode="numeric" maxlength="6" placeholder="연결 번호 6자리" style="width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(16,28,68,.7);color:var(--ivory);font:inherit;font-size:17px"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:20px;margin:8px 0"></p><button class="btn gold full" data-act="rbAdd">연결하기</button></div></section><section class="pad" style="margin-top:14px"><button class="btn full" data-act="rbOut">이 기기에서 연결 끊기</button></section><p class="when" style="text-align:center;margin:22px 0 0;padding-bottom:110px">앱 버전 r7 · 연결된 자녀 ${KIDS.length}명</p></div>`;
+  else if(S.tab==='me') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${pushCard()}${soon}<div class="sec"><h2>자녀 더 연결하기</h2></div><section class="pad"><div class="card"><p class="when" style="margin:0 0 10px">형제·자매가 있으면 새 연결 번호를 넣어 주세요.</p><input id="rbCode" inputmode="numeric" maxlength="6" placeholder="연결 번호 6자리" style="width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(16,28,68,.7);color:var(--ivory);font:inherit;font-size:17px"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:20px;margin:8px 0"></p><button class="btn gold full" data-act="rbAdd">연결하기</button></div></section><section class="pad" style="margin-top:14px"><button class="btn full" data-act="rbOut">이 기기에서 연결 끊기</button></section><p class="when" style="text-align:center;margin:22px 0 0;padding-bottom:110px">앱 버전 r8 · 연결된 자녀 ${KIDS.length}명</p></div>`;
   else view=`<div class="tab">${NOTICES.length?tickHtml():''}<section class="greet"><div class="date">${d.getMonth()+1}월 ${d.getDate()}일 ${wk}요일</div><h1 class="name">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${rideCard(k)}${RB.push.state==='on'?'':pushCard()}<div class="sec"><h2>공지</h2></div><div class="list" style="margin:0 20px">${NOTICES.length?nrows():'<p class="sub" style="padding:10px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
   const tabs=[['home','홈','home'],['apply','신청','cal'],['notices','공지','info'],['me','내 아이','kid']];
   $('#app').innerHTML=barHtml()+view+`<nav class="tabs" aria-label="메뉴">${tabs.map(t=>`<button data-act="tab" data-v="${t[0]}" ${S.tab===t[0]?'aria-current="page"':''}>${ic(t[2])}<span>${t[1]}</span></button>`).join('')}</nav>`;
@@ -627,8 +638,8 @@ async function rbLoad(){
   const L=l.data||[];
   if(!L.length){ RB.ready=false; RB.msg=''; $('#app').innerHTML=''; gate(); return; }
   KIDS=L.map(x=>({name:x.child,dojang:x.dojang,belt:{n:'',g:'',c:'#999'},next:'',att:{d:0,t:0},pct:0,ride:null,res:null,hist:[]}));
-  const n=await sb.from('parent_notices').select('*').in('dojang',[...new Set(L.map(x=>x.dojang))]).order('created_at',{ascending:false});
-  RB.all=((n&&n.data)||[]).map(x=>({k:x.due?'마감':'안내',t:x.title,b:x.body||'',due:x.due||null,dj:x.dojang}));
+  const n=await sb.from('parent_notices').select('dojang,id,title,body,due,created_at,has_img').in('dojang',[...new Set(L.map(x=>x.dojang))]).order('created_at',{ascending:false});
+  RB.all=((n&&n.data)||[]).map(x=>({k:x.due?'마감':'안내',t:x.title,b:x.body||'',due:x.due||null,dj:x.dojang,i:x.id,hi:!!x.has_img}));
   TODAY=new Date(new Date().toDateString());
   await rbForms();
   await rbPushCheck(); S.kid=Math.min(S.kid,KIDS.length-1); RB.ready=true; $('#obHost').innerHTML=''; await rbFeed(); render();
@@ -650,6 +661,7 @@ async function rbBoot(){
     await rbLoad();
   }catch(e){ RB.msg='연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.'; render(); }
 }
+const _sn=SH.notice; SH.notice=i=>{ _sn(i); const n=NOTICES[i]; if(n&&n.hi){ const sh=$('#sheet'); sh.insertAdjacentHTML('beforeend',picHold()); rbPic('parent_notices',n.dj,n.i); } };
 SH.bell=()=>sheet('<h2>알림</h2><p>차량 탑승·하차 소식은 홈 화면 맨 위 카드에 바로 나옵니다. 휴대폰으로 알림이 울리는 기능은 곧 연결됩니다.</p>');
 if(REAL){ rbBoot(); }
 else {

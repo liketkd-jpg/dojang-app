@@ -2350,8 +2350,8 @@ const PL_URL='https://liketkd-jpg.github.io/dojang-app/parent-app.html';
 const plD=()=>window.SB_DOJANG||'d4';
 S.pl=S.pl||{forms:[],apps:[],code:'',codeN:'',list:[],loaded:false,loading:false,err:''};
 async function plLoad(){
-  try{ const c=window.sbClient(); const r=await c.from('parent_notices').select('*').eq('dojang',plD()).order('created_at',{ascending:false}); if(r.error) throw r.error; S.pl.list=r.data||[]; S.pl.err='';
-    const f=await c.from('parent_forms').select('*').eq('dojang',plD()).order('created_at',{ascending:false}); if(f.error) throw f.error; S.pl.forms=f.data||[];
+  try{ const c=window.sbClient(); const r=await c.from('parent_notices').select('dojang,id,title,body,due,created_at,has_img').eq('dojang',plD()).order('created_at',{ascending:false}); if(r.error) throw r.error; S.pl.list=r.data||[]; S.pl.err='';
+    const f=await c.from('parent_forms').select('dojang,id,kind,title,body,event_date,fee,bank,due,cap,open,created_at,has_img').eq('dojang',plD()).order('created_at',{ascending:false}); if(f.error) throw f.error; S.pl.forms=f.data||[];
     const a=await c.from('parent_apps').select('*').eq('dojang',plD()).neq('status','cancel').order('created_at'); if(a.error) throw a.error; S.pl.apps=a.data||[]; }
   catch(e){ S.pl.err=String((e&&e.message)||e).slice(0,120); }
   S.pl.loaded=true; S.pl.loading=false; if(S.view==='plink') render();
@@ -2368,26 +2368,28 @@ function viewPlink(){
   const P=S.pl; if(!P.loaded&&!P.loading){ P.loading=true; plLoad(); }
   const names=[...activeNames()].sort((a,b)=>a.localeCompare(b,'ko'));
   const code=P.code?`<div class="card" style="margin-top:12px;text-align:center;padding:18px"><div style="font-size:14px;opacity:.8">${esc(P.codeN)} 학부모님 연결 번호</div><div style="font-size:44px;font-weight:800;letter-spacing:8px;margin:6px 0;color:#c8941a">${esc(P.code)}</div><div style="font-size:13px;opacity:.8">30일 안에 쓰셔야 하고, 최대 5번까지 쓸 수 있습니다.</div><div class="row-actions" style="justify-content:center;margin-top:10px"><button type="button" class="btn sm" data-act="plCopy">안내 문구 복사</button></div></div>`:'';
-  const list=P.list.length?P.list.map(n=>`<div class="card" style="margin-top:8px;padding:12px"><b>${esc(n.title)}</b>${n.due?` <span class="badge">마감 ${esc(n.due)}</span>`:''}<div style="white-space:pre-wrap;font-size:14px;margin-top:4px">${esc(n.body||'')}</div><div class="row-actions" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="plDel" data-v="${esc(n.id)}">삭제</button></div></div>`).join(''):`<p class="note">${P.loaded?'올린 공지가 없습니다.':'불러오는 중…'}</p>`;
+  const list=P.list.length?P.list.map(n=>`<div class="card" style="margin-top:8px;padding:12px"><b>${esc(n.title)}</b>${n.has_img?' <span class="badge">사진</span>':''}${n.due?` <span class="badge">마감 ${esc(n.due)}</span>`:''}<div style="white-space:pre-wrap;font-size:14px;margin-top:4px">${esc(n.body||'')}</div><div class="row-actions" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="plDel" data-v="${esc(n.id)}">삭제</button></div></div>`).join(''):`<p class="note">${P.loaded?'올린 공지가 없습니다.':'불러오는 중…'}</p>`;
   const won=n=>n>0?Number(n).toLocaleString('ko-KR')+'원':'무료';
   const flist=(P.forms||[]).filter(f=>f.open).map(f=>{ const A=(P.apps||[]).filter(x=>x.form_id===f.id); return `<div class="card" style="margin-top:8px;padding:12px"><b>${esc(f.title)}</b> <span class="badge">${esc(f.kind)}</span> <span class="badge">${won(f.fee)}</span>${f.due?` <span class="badge">마감 ${esc(f.due)}</span>`:''}<div style="font-size:14px;margin-top:4px">학부모 신청 ${A.length}명 · 입금 확인 ${A.filter(x=>x.status==='paid').length}명</div></div>`; }).join('')||`<p class="note">${P.loaded?'학부모 앱에 올라간 신청이 없습니다.':'불러오는 중…'}</p>`;
   const forms=`<section class="panel"><h2>학부모 앱에 올라간 신청</h2><p class="sec-sub">신청은 평소처럼 <b>각종 신청 → 새 신청 만들기</b>에서 만드세요. 만든 신청 안에서 「학부모 앱에 올리기」를 누르면 여기와 학부모 앱의 「신청」 탭에 나옵니다. 학부모가 신청하면 그 신청의 명단과 수납에 자동으로 들어갑니다.</p>${flist}</section>`;
   return forms+`<section class="panel"><h2>학부모 연결 번호</h2><p class="sec-sub">학생을 고르고 「번호 만들기」를 누르면 6자리 번호가 나옵니다. 학부모님께 문자로 보내 주세요. 학부모 앱에서 이 번호를 넣으면 내 아이 소식만 보입니다.</p>
     <input id="plQ" type="search" placeholder="학생 이름 검색" value="${esc(P.q||'')}" autocomplete="off" style="width:100%;min-height:46px;font-size:16px"><div id="plList" style="margin:8px 0;max-height:220px;overflow:auto">${plListHtml()}</div><div class="row-actions" style="gap:8px;align-items:center"><b>${P.sel?esc(P.sel):'학생을 눌러 고르세요'}</b><button type="button" class="btn" data-act="plMake">번호 만들기</button></div>${code}</section>
   <section class="panel"><h2>학부모 공지 올리기</h2><p class="sec-sub">올리면 이 도장 학부모 앱에 바로 보입니다. 마감일을 넣으면 앱 위쪽 띠에 남은 날짜가 나옵니다.</p>
-    <div style="display:grid;gap:8px"><input id="plT" placeholder="제목" maxlength="60" style="min-height:44px;font-size:16px"><textarea id="plB" rows="4" placeholder="내용" style="font-size:16px"></textarea><label style="font-size:14px">마감일(선택) <input id="plDue" type="date" style="min-height:40px"></label><div class="row-actions"><button type="button" class="btn" data-act="plNotice">공지 올리기</button></div></div>
+    <div style="display:grid;gap:8px"><input id="plT" placeholder="제목" maxlength="60" style="min-height:44px;font-size:16px"><textarea id="plB" rows="4" placeholder="내용" style="font-size:16px"></textarea><label style="font-size:14px">마감일(선택) <input id="plDue" type="date" style="min-height:40px"></label><div><span style="font-size:14px">안내문·포스터 사진(선택)</span>${imgBox(P.img,'plImgDel')}<input id="plImg" type="file" accept="image/*" style="display:block;margin-top:6px;font-size:15px"></div><div class="row-actions"><button type="button" class="btn" data-act="plNotice">공지 올리기</button></div></div>
     ${P.err?`<p class="note" style="color:#cf3340">${esc(P.err)}</p>`:''}<h3 style="margin-top:16px">올린 공지</h3>${list}</section>`;
 }
 async function plAct(a,v,b){
   const P=S.pl, $v=id=>((document.getElementById(id)||{}).value||'').trim();
   try{
+    if(a==='plImgDel'){ P.img=''; render(); return; }
     if(a==='plPick'){ P.sel=v; P.code=''; render(); return; }
     if(a==='plMake'){ const n=P.sel||''; if(!n){ toast('학생을 먼저 골라 주세요.',true); return; }
       const r=await window.sbClient().rpc('make_parent_code',{p_dojang:plD(),p_child:n}); if(r.error) throw r.error;
       P.code=String(r.data); P.codeN=n; render(); return; }
     if(a==='plCopy'){ const t=`[${rdDj()}] ${P.codeN} 학부모님, 학부모 앱 연결 번호는 ${P.code} 입니다.\n앱 주소: ${PL_URL}\n(30일 안에 입력해 주세요)`; evCopy(t).then(ok=>toast(ok?'안내 문구를 복사했습니다.':'복사하지 못했습니다.',!ok)); return; }
     if(a==='plNotice'){ const t=$v('plT'), body=$v('plB'), due=$v('plDue'); if(!t){ toast('제목을 적어 주세요.',true); return; }
-      const r=await window.sbClient().from('parent_notices').insert({dojang:plD(),id:Date.now().toString(36),title:t,body,due:due||null}); if(r.error) throw r.error;
+      const row={dojang:plD(),id:Date.now().toString(36),title:t,body,due:due||null}; if(P.img){ row.img=P.img; row.has_img=true; }
+      const r=await window.sbClient().from('parent_notices').insert(row); if(r.error) throw r.error; P.img='';
       toast('공지를 올렸습니다.'); await plLoad(); return; }
     if(a==='plForm'){ const t=$v('pfT'); if(!t){ toast('제목을 적어 주세요.',true); return; }
       const fee=parseInt($v('pfF')||'0',10)||0, cap=parseInt($v('pfC')||'',10)||null;
@@ -2409,19 +2411,24 @@ function ppPanel(e){
   const pp=Object.assign({},e.pp||{},(S.ppF&&S.ppF[e.eid])||{}), on=!!(e.pp&&e.pp.on), A=(S.pl.apps||[]).filter(a=>a.form_id===e.eid);
   return `<section class="panel" id="ppBox"><h2>학부모 앱에 올리기 ${on?'<span class="badge">올라가 있음</span>':''}</h2><p class="sec-sub">${on?`학부모 앱 「신청」 탭에 나오고 있습니다. 지금까지 학부모 신청 ${A.length}명. 신청한 아이는 아래 명단에 자동으로 들어옵니다. 이름·참가비·날짜를 위에서 고쳤다면 「저장」을 눌러 주세요.`:'올리면 이 도장 학부모님들이 앱에서 이 신청을 보고 아이 이름으로 신청할 수 있습니다. 신청한 아이는 명단과 수납에 자동으로 들어옵니다.'}</p>
     <div style="display:grid;gap:8px"><input id="ppEv" placeholder="날짜·장소 (예: 12월 20일 토 오후 2시 · 본관)" maxlength="80" value="${esc(pp.ev||ppD(e.dt))}" style="min-height:44px;font-size:16px;width:100%;padding:0 12px;border:1px solid var(--line,#ccd);border-radius:10px"><input id="ppBank" placeholder="입금 계좌 (예: 국민 123-45-678901 예금주 ○○○)" maxlength="80" value="${esc(pp.bank||ppLastBank())}" style="min-height:44px;font-size:16px;width:100%;padding:0 12px;border:1px solid var(--line,#ccd);border-radius:10px"><textarea id="ppBody" rows="3" placeholder="안내 내용 (준비물, 시간 등)" style="font-size:16px;width:100%;padding:8px 12px;border:1px solid var(--line,#ccd);border-radius:10px">${esc(pp.body||'')}</textarea><label style="font-size:14px">신청 마감일(선택) <input id="ppDue" type="date" value="${esc(pp.due||'')}" style="min-height:40px;padding:0 8px"></label>
+    <div><span style="font-size:14px">안내문·포스터 사진(선택)</span>${pp.img?imgBox(pp.img,'evPpImgDel'):(pp.hasImg&&pp.img!==null?'<p class="note" style="margin:4px 0">사진이 올라가 있습니다. 바꾸려면 아래에서 새 사진을 고르세요.</p><button type="button" class="btn ghost sm" data-act="evPpImgDel">사진 지우기</button>':'')}<input id="ppImg" type="file" accept="image/*" style="display:block;margin-top:6px;font-size:15px"></div>
     <div class="row-actions"><button type="button" class="btn" data-act="evPpOn">${on?'저장':'학부모 앱에 올리기'}</button>${on?'<button type="button" class="btn ghost" data-act="evPpOff">내리기</button>':''}</div></div></section>`;
 }
-async function ppPush(eid,open){
+async function ppPush(eid,open,img){
   const e=S.ev.get(eid); if(!e||!e.pp) return;
-  const r=await window.sbClient().from('parent_forms').upsert({dojang:plD(),id:eid,kind:evKN(e.k),title:e.t||evDefTitle(e.k,e.dt),body:e.pp.body||'',event_date:e.pp.ev||'',fee:+e.fee||0,bank:e.pp.bank||'',due:e.pp.due||null,open:!!open},{onConflict:'dojang,id'});
+  const row={dojang:plD(),id:eid,kind:evKN(e.k),title:e.t||evDefTitle(e.k,e.dt),body:e.pp.body||'',event_date:e.pp.ev||'',fee:+e.fee||0,bank:e.pp.bank||'',due:e.pp.due||null,open:!!open};
+  if(img!==undefined){ row.img=img; row.has_img=!!img; }
+  const r=await window.sbClient().from('parent_forms').upsert(row,{onConflict:'dojang,id'});
   if(r.error) throw r.error;
 }
 async function ppAct(a){
   const $v=id=>((document.getElementById(id)||{}).value||'').trim(), eid=S.evId, e=S.ev.get(eid); if(!e) return;
   try{
     if(a==='evPpOn'){
-      evWrite(eid,doc=>{ doc.pp=Object.assign({seen:[]},doc.pp||{}, {on:true,ev:$v('ppEv'),bank:$v('ppBank'),body:document.getElementById('ppBody').value.trim(),due:$v('ppDue')}); });
-      await ppPush(eid,true); if(S.ppF) delete S.ppF[eid]; toast('학부모 앱에 올렸습니다.'); await plLoad(); evPaSync(); render(); return; }
+      const F=(S.ppF&&S.ppF[eid])||{}, imgNew=F.img; // 문자열=새 사진, null=지우기, undefined=그대로
+      evWrite(eid,doc=>{ doc.pp=Object.assign({seen:[]},doc.pp||{}, {on:true,ev:$v('ppEv'),bank:$v('ppBank'),body:document.getElementById('ppBody').value.trim(),due:$v('ppDue')}); if(imgNew!==undefined) doc.pp.hasImg=!!imgNew; });
+      await ppPush(eid,true,imgNew); if(S.ppF) delete S.ppF[eid]; toast('학부모 앱에 올렸습니다.'); await plLoad(); evPaSync(); render(); return; }
+    if(a==='evPpImgDel'){ S.ppF=S.ppF||{}; (S.ppF[eid]=S.ppF[eid]||{}).img=null; render(); toast('「저장」을 누르면 사진이 지워집니다.'); return; }
     if(a==='evPpOff'){ if(!confirm('학부모 앱에서 내릴까요? 이미 들어온 신청자 명단은 그대로 남습니다.')) return;
       evWrite(eid,doc=>{ doc.pp=Object.assign({},doc.pp||{},{on:false}); }); await ppPush(eid,false); toast('내렸습니다.'); await plLoad(); render(); return; }
   }catch(x){ toast('실패: '+String((x&&x.message)||x).slice(0,80),true); }
@@ -2455,6 +2462,13 @@ async function evPaSync(){
 if(!window.__paT){ window.__paT=setInterval(()=>{ try{ evPaSync(); }catch(x){} },30000); setTimeout(()=>{ try{ evPaSync(); }catch(x){} },6000); }
 
 if(!window.__ppInp){ window.__ppInp=1; document.addEventListener('input',e=>{ const t=e.target, m={ppEv:'ev',ppBank:'bank',ppBody:'body',ppDue:'due'}[t&&t.id]; if(m&&S.evId){ S.ppF=S.ppF||{}; (S.ppF[S.evId]=S.ppF[S.evId]||{})[m]=t.value; } }); }
+
+/* ---- 사진 붙이기 (줄여서 글자와 함께 저장) ---- */
+function ppCompress(file){ return new Promise((ok,no)=>{ const fr=new FileReader(); fr.onerror=()=>no(new Error('사진을 읽지 못했습니다')); fr.onload=()=>{ const im=new Image(); im.onerror=()=>no(new Error('사진 형식이 맞지 않습니다')); im.onload=()=>{ const W=1200, sc=Math.min(1,W/Math.max(im.width,im.height)), w=Math.round(im.width*sc), h=Math.round(im.height*sc), cv=document.createElement('canvas'); cv.width=w; cv.height=h; const g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(im,0,0,w,h); let q=.8, u=cv.toDataURL('image/jpeg',q); while(u.length>520000&&q>.4){ q-=.1; u=cv.toDataURL('image/jpeg',q); } ok(u); }; im.src=fr.result; }; fr.readAsDataURL(file); }); }
+if(!window.__imgInp){ window.__imgInp=1; document.addEventListener('change',async e=>{ const t=e.target; if(!t||(t.id!=='ppImg'&&t.id!=='plImg')||!t.files||!t.files[0]) return;
+  try{ const u=await ppCompress(t.files[0]); if(t.id==='ppImg'){ if(!S.evId) return; S.ppF=S.ppF||{}; (S.ppF[S.evId]=S.ppF[S.evId]||{}).img=u; } else { S.pl.img=u; } render(); }
+  catch(x){ toast(String((x&&x.message)||x).slice(0,60),true); } },true); }
+const imgBox=(u,act)=>u?`<div style="margin:6px 0"><img src="${u}" alt="올릴 사진 미리보기" style="max-width:100%;max-height:220px;border-radius:10px;display:block"><button type="button" class="btn ghost sm" data-act="${act}" style="margin-top:6px">사진 지우기</button></div>`:'';
 
 function viewRcv(){
   if(MODE==='central') return '';
@@ -3928,7 +3942,7 @@ function evClick(a,b,v){
       if(a==='evAddCls') toast(fresh.length+'명을 추가했습니다.');
       const wasQ=a==='evAdd'&&!!(S.evQ||'').trim(); if(a==='evAdd') S.evQ=''; evKeep(wasQ); return true;
     }
-    case 'evPpOn': case 'evPpOff': ppAct(a); return true;
+    case 'evPpOn': case 'evPpOff': case 'evPpImgDel': ppAct(a); return true;
     case 'evPay': {
       const n=b.dataset.n;
       evWrite(S.evId,doc=>{ const m=doc.m.find(x=>x.n===n); if(!m) return; if(m.paid){ delete m.paid; delete m.dt; delete m.pa; } else { m.paid=true; m.dt=todayStr(); m.pa=evFee(doc,m); } });
@@ -5609,7 +5623,7 @@ document.addEventListener('click',ev=>{
     case 'sgBack': if(!navBack()){ S.sg.n=null; S.stConfirm=''; render(); } break;
     case 'sgK': S.sgK=v; render(); break;
     case 'rideDay': case 'rideK': case 'rideDir': case 'rideMk': case 'rideAdd': case 'rideDel': case 'rdPick': case 'rdMemo': case 'rdSoon': case 'rdAddGo': case 'rdAddDel': case 'rdTab': case 'rdAcc': case 'ckPc': case 'ckLoad': case 'scClear': case 'rdOpenTv': case 'rdCopyTv': case 'rdQr': case 'impTxt': case 'impGo': case 'impNo': case 'raAdd': case 'raOpen': case 'raDel': case 'rpAdd': case 'rpDel': case 'raMig': case 'rdApt': case 'rdPlace': case 'rdAptNew': case 'rdDay': case 'rdPt': case 'rideTap': case 'rideUndo': case 'rxSet': case 'rcOn': case 'rcM': case 'rcCar': case 'rideSnd': case 'rideFs': rideAct(a,v,b); break;
-    case 'plPick': case 'plMake': case 'plCopy': case 'plNotice': case 'plDel': case 'plForm': case 'plPaid': case 'plUnpaid': case 'plAppDel': case 'plFOpen': case 'plFDel': plAct(a,v,b); break;
+    case 'plPick': case 'plMake': case 'plCopy': case 'plNotice': case 'plDel': case 'plImgDel': case 'plForm': case 'plPaid': case 'plUnpaid': case 'plAppDel': case 'plFOpen': case 'plFDel': plAct(a,v,b); break;
     case 'attK': S.attK=v; S.attArm=''; render(); break;
     case 'attDay': S.attD=v==='0'?todayStr():addDays(S.attD||todayStr(),+v); S.attArm=''; render(); break;
     case 'attTap': { const ds=S.attD||todayStr(), kk=(b&&b.dataset&&b.dataset.k)||S.attK; writeAtt(ds,kk,(doc,dd)=>{ const x=doc.days[dd]=doc.days[dd]||{p:[],l:[]}; x.p=x.p||[]; x.l=x.l||[]; if(x.p.includes(v)||x.l.includes(v)){ x.p=x.p.filter(z=>z!==v); x.l=x.l.filter(z=>z!==v); S.attWho=v; } else { x.p.push(v); if(x.r){ delete x.r[v]; if(!Object.keys(x.r).length) delete x.r; } if(S.attWho===v) S.attWho=''; } }); render(); break; }

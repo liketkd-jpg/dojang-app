@@ -490,16 +490,45 @@ function rbMsg(t){ const m=$('#rbMsg'); if(m) m.textContent=t||''; }
 function gate(){
   $('#obHost').innerHTML=`<div class="ob"><div class="mid">${MARK(64)}<h1>우리 아이<br>연결하기</h1><p>도장에서 알려 드린 6자리 연결 번호를 입력해 주세요. 우리 아이 소식만 볼 수 있습니다.</p><input id="rbCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="연결 번호 6자리" aria-label="연결 번호"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:22px;margin-top:10px"></p></div><button class="btn gold full" data-act="rbGo">연결하기</button></div>`;
 }
+RB.feed={}; RB.fAt=0;
+const rbToday=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const rbHm=iso=>{ const d=new Date(iso); return isNaN(d)?'':d.getHours()+'시 '+String(d.getMinutes()).padStart(2,'0')+'분'; };
+function rideCard(k){
+  const r=RB.feed[k.dojang+'|'+k.name+'|ride'], so=RB.feed[k.dojang+'|'+k.name+'|soon'], T=rbToday();
+  const okR=r&&r.data&&r.data.d===T&&r.data.on, okS=so&&so.data&&so.data.d===T&&(Date.now()-new Date(so.data.at||so.updated_at).getTime())<40*60000;
+  let lab='오늘 차량', msg='오늘 차량 소식이 아직 없습니다.', when='탑승하면 이곳에 바로 알려 드립니다.';
+  const dirTxt=x=>x==='out'?'하원':'등원';
+  if(okR&&(!okS||new Date(r.updated_at)>=new Date(so.updated_at))){
+    const dr=r.data;
+    if(dr.off){ msg=rbHm(dr.off)+'에 차량에서 안전하게 하차했습니다.'; when=dirTxt(dr.dir)+' 차량 · 오늘도 수고했어요.'; }
+    else { msg=rbHm(dr.on)+'에 차량에 탑승했습니다.'; when=dirTxt(dr.dir)+' 차량 · 안전하게 이동하고 있습니다.'; }
+  } else if(okS){
+    const d=so.data; msg='차량이 곧 도착합니다.'; when=(d.apt?d.apt+' · ':'')+(d.min?d.min+'분 전 알림입니다.':'잠시 뒤 도착합니다.');
+  }
+  return `<section class="pad mt"><div class="card live"><div class="lab">${lab}</div><p class="msg">${esc(msg)}</p><p class="when">${esc(when)}</p></div></section>`;
+}
+async function rbFeed(){
+  if(!sb||!RB.ready) return;
+  try{
+    const f=await sb.from('parent_feed').select('dojang,child,kind,data,updated_at').in('kind',['ride','soon']);
+    if(f.error||!f.data) return;
+    const n={}; f.data.forEach(x=>{ n[x.dojang+'|'+x.child+'|'+x.kind]=x; });
+    const changed=JSON.stringify(n)!==JSON.stringify(RB.feed); RB.feed=n;
+    if(changed&&S.tab==='home'&&!document.querySelector('.ob')&&!$('#sheet').classList.contains('on')) render();
+  }catch(e){}
+}
+setInterval(rbFeed,15000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) rbFeed(); });
 function realRender(){
   if(!RB.ready){ $('#app').innerHTML=`<div class="tab pad" style="padding-top:90px;text-align:center"><p class="sub">${esc(RB.msg||'불러오는 중…')}</p></div>`; return; }
   const k=KIDS[S.kid]; if(!k){ $('#app').innerHTML=''; return; }
   const kd=k.dojang; DOJANG=DJN[kd]||'도장'; NOTICES=RB.all.filter(n=>n.dj===kd);
   const d=new Date(); const wk=['일','월','화','수','목','금','토'][d.getDay()];
-  const soon=`<section class="pad mt"><div class="card live"><div class="lab">곧 연결됩니다</div><p class="msg">차량 탑승 알림, 출석, 승급 심사표는 차례로 연결됩니다.</p><p class="when">먼저 도장 공지를 이 앱에서 받아 보세요.</p></div></section>`;
+  const soon=`<section class="pad mt"><div class="card live"><div class="lab">곧 연결됩니다</div><p class="msg">출석과 승급 심사표는 차례로 연결됩니다. 차량 소식은 홈에서 바로 볼 수 있습니다.</p><p class="when">먼저 도장 공지를 이 앱에서 받아 보세요.</p></div></section>`;
   let view;
   if(S.tab==='notices') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">공지<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section><div class="list" style="margin:16px 20px 0">${NOTICES.length?nrows():'<p class="sub" style="padding:20px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
-  else if(S.tab==='me') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${soon}<div class="sec"><h2>자녀 더 연결하기</h2></div><section class="pad"><div class="card"><p class="when" style="margin:0 0 10px">형제·자매가 있으면 새 연결 번호를 넣어 주세요.</p><input id="rbCode" inputmode="numeric" maxlength="6" placeholder="연결 번호 6자리" style="width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(16,28,68,.7);color:var(--ivory);font:inherit;font-size:17px"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:20px;margin:8px 0"></p><button class="btn gold full" data-act="rbAdd">연결하기</button></div></section><section class="pad" style="margin-top:14px"><button class="btn full" data-act="rbOut">이 기기에서 연결 끊기</button></section><p class="when" style="text-align:center;margin:22px 0 0;padding-bottom:110px">앱 버전 r3 · 연결된 자녀 ${KIDS.length}명</p></div>`;
-  else view=`<div class="tab">${NOTICES.length?tickHtml():''}<section class="greet"><div class="date">${d.getMonth()+1}월 ${d.getDate()}일 ${wk}요일</div><h1 class="name">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${soon}<div class="sec"><h2>공지</h2></div><div class="list" style="margin:0 20px">${NOTICES.length?nrows():'<p class="sub" style="padding:10px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
+  else if(S.tab==='me') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${soon}<div class="sec"><h2>자녀 더 연결하기</h2></div><section class="pad"><div class="card"><p class="when" style="margin:0 0 10px">형제·자매가 있으면 새 연결 번호를 넣어 주세요.</p><input id="rbCode" inputmode="numeric" maxlength="6" placeholder="연결 번호 6자리" style="width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(16,28,68,.7);color:var(--ivory);font:inherit;font-size:17px"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:20px;margin:8px 0"></p><button class="btn gold full" data-act="rbAdd">연결하기</button></div></section><section class="pad" style="margin-top:14px"><button class="btn full" data-act="rbOut">이 기기에서 연결 끊기</button></section><p class="when" style="text-align:center;margin:22px 0 0;padding-bottom:110px">앱 버전 r4 · 연결된 자녀 ${KIDS.length}명</p></div>`;
+  else view=`<div class="tab">${NOTICES.length?tickHtml():''}<section class="greet"><div class="date">${d.getMonth()+1}월 ${d.getDate()}일 ${wk}요일</div><h1 class="name">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${rideCard(k)}<div class="sec"><h2>공지</h2></div><div class="list" style="margin:0 20px">${NOTICES.length?nrows():'<p class="sub" style="padding:10px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
   const tabs=[['home','홈','home'],['notices','공지','info'],['me','내 아이','kid']];
   $('#app').innerHTML=barHtml()+view+`<nav class="tabs" aria-label="메뉴">${tabs.map(t=>`<button data-act="tab" data-v="${t[0]}" ${S.tab===t[0]?'aria-current="page"':''}>${ic(t[2])}<span>${t[1]}</span></button>`).join('')}</nav>`;
   startTick();
@@ -513,7 +542,7 @@ async function rbLoad(){
   const n=await sb.from('parent_notices').select('*').in('dojang',[...new Set(L.map(x=>x.dojang))]).order('created_at',{ascending:false});
   RB.all=((n&&n.data)||[]).map(x=>({k:x.due?'마감':'안내',t:x.title,b:x.body||'',due:x.due||null,dj:x.dojang}));
   TODAY=new Date(new Date().toDateString());
-  S.kid=Math.min(S.kid,KIDS.length-1); RB.ready=true; $('#obHost').innerHTML=''; render();
+  S.kid=Math.min(S.kid,KIDS.length-1); RB.ready=true; $('#obHost').innerHTML=''; await rbFeed(); render();
 }
 async function rbRedeem(a){
   const c=rbRead(); if(c.length!==6){ rbMsg('연결 번호 6자리를 입력해 주세요.'); return; }
@@ -532,7 +561,7 @@ async function rbBoot(){
     await rbLoad();
   }catch(e){ RB.msg='연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.'; render(); }
 }
-SH.bell=()=>sheet('<h2>알림</h2><p>차량 탑승·하차 알림은 곧 연결됩니다.</p>');
+SH.bell=()=>sheet('<h2>알림</h2><p>차량 탑승·하차 소식은 홈 화면 맨 위 카드에 바로 나옵니다. 휴대폰으로 알림이 울리는 기능은 곧 연결됩니다.</p>');
 if(REAL){ rbBoot(); }
 else {
 render();

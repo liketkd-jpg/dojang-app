@@ -2128,7 +2128,7 @@ function viewRide(){
   let sumH='';
   const head0=(sum)=>`<section class="panel rd-bar${drv?' rd-bd':''}"><div class="row-actions" style="align-items:center"><button type="button" class="btn ghost sm" data-act="rideDay" data-v="-1" aria-label="전날">◀</button><input class="inp" type="date" id="rideDate" value="${esc(ds)}" style="max-width:170px" aria-label="날짜"><b>${wd}요일</b><button type="button" class="btn ghost sm" data-act="rideDay" data-v="1" aria-label="다음날">▶</button><button type="button" class="btn ghost sm" data-act="rideDay" data-v="0">오늘</button></div>
     ${cars.length?`<div class="chips">${cars.map(c=>`<button type="button" class="chip" data-act="rideK" data-v="${c.id}" aria-pressed="${c.id===k}">${esc(c.name)}</button>`).join('')}</div>`:''}${rdDirSeg(dir)}
-    ${drv?'':'<div class="row-actions"><button type="button" class="btn ghost sm" data-act="go" data-v="board">전광판</button><button type="button" class="btn ghost sm" data-act="rideSnd">경고음</button></div>'}${sum||''}</section>`;
+    ${drv?'':'<div class="row-actions"><button type="button" class="btn ghost sm" data-act="go" data-v="board">전광판</button><button type="button" class="btn ghost sm" data-act="rideSnd">경고음</button><button type="button" class="btn ghost sm" data-act="plDrvLink">기사님 링크 보내기</button><button type="button" class="btn ghost sm" data-act="go" data-v="drvlg">기사님 로그인 만들기</button></div>'}${sum||''}</section>`;
   const head=head0('');
   if(!cars.length) return `<div class="form">${head}<section class="panel"><h2>차량을 먼저 만들어 주세요</h2><p class="sec-sub">${drv?'원장님께 차량 설정을 요청해 주세요.':'차량을 만든 뒤, 원생 화면의 「차량 이용」에서 학생마다 차량·아파트·요일별 부를 정합니다.'}</p>${drv?'':'<div class="row-actions"><button type="button" class="btn" data-act="rideMk">차량 2대 만들기 (1호차·2호차)</button></div>'}</section></div>`;
   const ents=rideEntries(ds,dir,k), cnt={on:0,off:0,wait:0,skip:0}; ents.forEach(e=>{ const s=rideSt(e,ds,dir); cnt[s==='late'?'wait':s]++; });
@@ -2404,6 +2404,7 @@ function drvPanel(){
 async function drvAct(a,v,b){
   const D=S.drv||(S.drv={list:null,busy:false,last:null,err:''});
   try{
+    if(a==='plDrvLink'){ const t=`[${rdDj()}] 기사님 차량 앱 주소입니다.\n${DRV_URL}\n(크롬으로 열어 아이디·비밀번호로 로그인한 뒤, 점 세 개 메뉴에서 「설치」를 눌러 주세요)`; evCopy(t).then(ok=>toast(ok?'기사님 링크 안내를 복사했습니다. 문자나 카톡에 붙여 넣으세요.':'복사하지 못했습니다.',!ok)); return; }
     if(a==='plDrvCopy'){ const x=D.last; if(!x) return; const t=`[${rdDj()}] ${x.name||'기사님'} 차량 앱 로그인\n앱 주소: ${DRV_URL}\n아이디: ${x.id}\n비밀번호: ${x.pw}\n(크롬으로 열어 로그인한 뒤, 점 세 개 메뉴에서 「설치」를 눌러 주세요)`; evCopy(t).then(ok=>toast(ok?'복사했습니다.':'복사하지 못했습니다.',!ok)); return; }
     if(a==='plDrvMake'){ const nm=((document.getElementById('drvN')||{}).value||'').trim(); if(!nm){ toast('기사님 이름을 적어 주세요.',true); return; } D.nm=nm; const r=await drvCall({act:'create',name:nm}); D.last={id:r.id,pw:r.pw,name:nm}; D.nm=''; D.list=null; D.err=''; render(); return; }
     if(a==='plDrvReset'){ if(!confirm('비밀번호를 새로 만들까요? 기존 비밀번호는 못 씁니다.')) return; const r=await drvCall({act:'reset',email:v}); D.last={id:r.id,pw:r.pw,name:(b&&b.dataset&&b.dataset.n)||''}; render(); return; }
@@ -5658,7 +5659,7 @@ document.addEventListener('click',ev=>{
     case 'sgBack': if(!navBack()){ S.sg.n=null; S.stConfirm=''; render(); } break;
     case 'sgK': S.sgK=v; render(); break;
     case 'rideDay': case 'rideK': case 'rideDir': case 'rideMk': case 'rideAdd': case 'rideDel': case 'rdPick': case 'rdMemo': case 'rdSoon': case 'rdAddGo': case 'rdAddDel': case 'rdTab': case 'rdAcc': case 'ckPc': case 'ckLoad': case 'scClear': case 'rdOpenTv': case 'rdCopyTv': case 'rdQr': case 'impTxt': case 'impGo': case 'impNo': case 'raAdd': case 'raOpen': case 'raDel': case 'rpAdd': case 'rpDel': case 'raMig': case 'rdApt': case 'rdPlace': case 'rdAptNew': case 'rdDay': case 'rdPt': case 'rideTap': case 'rideUndo': case 'rxSet': case 'rcOn': case 'rcM': case 'rcCar': case 'rideSnd': case 'rideFs': rideAct(a,v,b); break;
-    case 'plDrvMake': case 'plDrvReset': case 'plDrvDel': case 'plDrvCopy': case 'plPick': case 'plMake': case 'plCopy': case 'plNotice': case 'plDel': case 'plImgDel': case 'plForm': case 'plPaid': case 'plUnpaid': case 'plAppDel': case 'plFOpen': case 'plFDel': plAct(a,v,b); break;
+    case 'plDrvLink': case 'plDrvMake': case 'plDrvReset': case 'plDrvDel': case 'plDrvCopy': case 'plPick': case 'plMake': case 'plCopy': case 'plNotice': case 'plDel': case 'plImgDel': case 'plForm': case 'plPaid': case 'plUnpaid': case 'plAppDel': case 'plFOpen': case 'plFDel': plAct(a,v,b); break;
     case 'attK': S.attK=v; S.attArm=''; render(); break;
     case 'attDay': S.attD=v==='0'?todayStr():addDays(S.attD||todayStr(),+v); S.attArm=''; render(); break;
     case 'attTap': { const ds=S.attD||todayStr(), kk=(b&&b.dataset&&b.dataset.k)||S.attK; writeAtt(ds,kk,(doc,dd)=>{ const x=doc.days[dd]=doc.days[dd]||{p:[],l:[]}; x.p=x.p||[]; x.l=x.l||[]; if(x.p.includes(v)||x.l.includes(v)){ x.p=x.p.filter(z=>z!==v); x.l=x.l.filter(z=>z!==v); S.attWho=v; } else { x.p.push(v); if(x.r){ delete x.r[v]; if(!Object.keys(x.r).length) delete x.r; } if(S.attWho===v) S.attWho=''; } }); render(); break; }

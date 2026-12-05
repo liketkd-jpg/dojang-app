@@ -3,7 +3,7 @@ self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{});
 self.addEventListener('push',e=>{
   let d={}; try{ d=e.data.json(); }catch(_){ d={title:'킥스타트 학부모',body:e.data?e.data.text():''}; }
-  e.waitUntil(self.registration.showNotification(d.title||'킥스타트 학부모',{body:d.body||'',icon:'icons/par-192.png',badge:'icons/par-192.png',tag:d.tag||'ks',renotify:true,data:{url:d.url||'./parent-app.html'}}));
+  e.waitUntil(self.registration.showNotification(d.title||'킥스타트 학부모',{body:d.body||'',icon:'icons/par-192.png',badge:'icons/par-192.png',tag:d.tag||'ks',renotify:true,requireInteraction:true,vibrate:[600,200,600,200,900],silent:false,timestamp:Date.now(),data:{url:d.url||'./parent-app.html'}}));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();

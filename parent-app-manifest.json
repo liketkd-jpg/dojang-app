@@ -1,0 +1,25 @@
+{
+ "id": "/dojang-app/parent-app.html",
+ "name": "킥스타트 학부모",
+ "short_name": "킥스타트 학부모",
+ "display": "standalone",
+ "background_color": "#0c0f18",
+ "theme_color": "#0c0f18",
+ "start_url": "./parent-app.html",
+ "scope": "./",
+ "lang": "ko",
+ "icons": [
+  {
+   "src": "icons/par-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/par-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ]
+}

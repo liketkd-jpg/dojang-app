@@ -2354,6 +2354,13 @@ async function plLoad(){
   catch(e){ S.pl.err=String((e&&e.message)||e).slice(0,120); }
   S.pl.loaded=true; S.pl.loading=false; if(S.view==='plink') render();
 }
+function plListHtml(){
+  const q=(S.pl.q||'').trim(), all=[...activeNames()].sort((a,b)=>a.localeCompare(b,'ko'));
+  const L=(q?all.filter(n=>n.includes(q)):all).slice(0,40);
+  if(!L.length) return '<p class="note">찾는 학생이 없습니다.</p>';
+  return L.map(n=>`<button type="button" class="chip" data-act="plPick" data-v="${esc(n)}" aria-pressed="${n===S.pl.sel}" style="min-height:44px;font-size:16px;margin:3px">${esc(n)}</button>`).join('')+(all.length>L.length&&!q?`<p class="note">이름을 검색하면 더 찾을 수 있습니다. (${all.length}명 중 ${L.length}명 표시)</p>`:'');
+}
+if(!window.__plInp){ window.__plInp=1; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='plQ'){ S.pl.q=e.target.value; const l=document.getElementById('plList'); if(l) l.innerHTML=plListHtml(); } }); }
 function viewPlink(){
   if(MODE==='central') return '';
   const P=S.pl; if(!P.loaded&&!P.loading){ P.loading=true; plLoad(); }
@@ -2361,7 +2368,7 @@ function viewPlink(){
   const code=P.code?`<div class="card" style="margin-top:12px;text-align:center;padding:18px"><div style="font-size:14px;opacity:.8">${esc(P.codeN)} 학부모님 연결 번호</div><div style="font-size:44px;font-weight:800;letter-spacing:8px;margin:6px 0;color:#c8941a">${esc(P.code)}</div><div style="font-size:13px;opacity:.8">30일 안에 쓰셔야 하고, 최대 5번까지 쓸 수 있습니다.</div><div class="row-actions" style="justify-content:center;margin-top:10px"><button type="button" class="btn sm" data-act="plCopy">안내 문구 복사</button></div></div>`:'';
   const list=P.list.length?P.list.map(n=>`<div class="card" style="margin-top:8px;padding:12px"><b>${esc(n.title)}</b>${n.due?` <span class="badge">마감 ${esc(n.due)}</span>`:''}<div style="white-space:pre-wrap;font-size:14px;margin-top:4px">${esc(n.body||'')}</div><div class="row-actions" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="plDel" data-v="${esc(n.id)}">삭제</button></div></div>`).join(''):`<p class="note">${P.loaded?'올린 공지가 없습니다.':'불러오는 중…'}</p>`;
   return `<section class="panel"><h2>학부모 연결 번호</h2><p class="sec-sub">학생을 고르고 「번호 만들기」를 누르면 6자리 번호가 나옵니다. 학부모님께 문자로 보내 주세요. 학부모 앱에서 이 번호를 넣으면 내 아이 소식만 보입니다.</p>
-    <div class="row-actions" style="gap:8px;flex-wrap:wrap"><select id="plSel" style="min-height:44px;font-size:16px;flex:1;min-width:160px"><option value="">학생 선택</option>${names.map(n=>`<option value="${esc(n)}"${n===P.codeN?' selected':''}>${esc(n)}</option>`).join('')}</select><button type="button" class="btn" data-act="plMake">번호 만들기</button></div>${code}</section>
+    <input id="plQ" type="search" placeholder="학생 이름 검색" value="${esc(P.q||'')}" autocomplete="off" style="width:100%;min-height:46px;font-size:16px"><div id="plList" style="margin:8px 0;max-height:220px;overflow:auto">${plListHtml()}</div><div class="row-actions" style="gap:8px;align-items:center"><b>${P.sel?esc(P.sel):'학생을 눌러 고르세요'}</b><button type="button" class="btn" data-act="plMake">번호 만들기</button></div>${code}</section>
   <section class="panel"><h2>학부모 공지 올리기</h2><p class="sec-sub">올리면 이 도장 학부모 앱에 바로 보입니다. 마감일을 넣으면 앱 위쪽 띠에 남은 날짜가 나옵니다.</p>
     <div style="display:grid;gap:8px"><input id="plT" placeholder="제목" maxlength="60" style="min-height:44px;font-size:16px"><textarea id="plB" rows="4" placeholder="내용" style="font-size:16px"></textarea><label style="font-size:14px">마감일(선택) <input id="plDue" type="date" style="min-height:40px"></label><div class="row-actions"><button type="button" class="btn" data-act="plNotice">공지 올리기</button></div></div>
     ${P.err?`<p class="note" style="color:#cf3340">${esc(P.err)}</p>`:''}<h3 style="margin-top:16px">올린 공지</h3>${list}</section>`;
@@ -2369,7 +2376,8 @@ function viewPlink(){
 async function plAct(a,v,b){
   const P=S.pl, $v=id=>((document.getElementById(id)||{}).value||'').trim();
   try{
-    if(a==='plMake'){ const n=$v('plSel'); if(!n){ toast('학생을 먼저 골라 주세요.',true); return; }
+    if(a==='plPick'){ P.sel=v; P.code=''; render(); return; }
+    if(a==='plMake'){ const n=P.sel||''; if(!n){ toast('학생을 먼저 골라 주세요.',true); return; }
       const r=await window.sbClient().rpc('make_parent_code',{p_dojang:plD(),p_child:n}); if(r.error) throw r.error;
       P.code=String(r.data); P.codeN=n; render(); return; }
     if(a==='plCopy'){ const t=`[${rdDj()}] ${P.codeN} 학부모님, 학부모 앱 연결 번호는 ${P.code} 입니다.\n앱 주소: ${PL_URL}\n(30일 안에 입력해 주세요)`; evCopy(t).then(ok=>toast(ok?'안내 문구를 복사했습니다.':'복사하지 못했습니다.',!ok)); return; }
@@ -5530,7 +5538,7 @@ document.addEventListener('click',ev=>{
     case 'sgBack': if(!navBack()){ S.sg.n=null; S.stConfirm=''; render(); } break;
     case 'sgK': S.sgK=v; render(); break;
     case 'rideDay': case 'rideK': case 'rideDir': case 'rideMk': case 'rideAdd': case 'rideDel': case 'rdPick': case 'rdMemo': case 'rdSoon': case 'rdAddGo': case 'rdAddDel': case 'rdTab': case 'rdAcc': case 'ckPc': case 'ckLoad': case 'scClear': case 'rdOpenTv': case 'rdCopyTv': case 'rdQr': case 'impTxt': case 'impGo': case 'impNo': case 'raAdd': case 'raOpen': case 'raDel': case 'rpAdd': case 'rpDel': case 'raMig': case 'rdApt': case 'rdPlace': case 'rdAptNew': case 'rdDay': case 'rdPt': case 'rideTap': case 'rideUndo': case 'rxSet': case 'rcOn': case 'rcM': case 'rcCar': case 'rideSnd': case 'rideFs': rideAct(a,v,b); break;
-    case 'plMake': case 'plCopy': case 'plNotice': case 'plDel': plAct(a,v,b); break;
+    case 'plPick': case 'plMake': case 'plCopy': case 'plNotice': case 'plDel': plAct(a,v,b); break;
     case 'attK': S.attK=v; S.attArm=''; render(); break;
     case 'attDay': S.attD=v==='0'?todayStr():addDays(S.attD||todayStr(),+v); S.attArm=''; render(); break;
     case 'attTap': { const ds=S.attD||todayStr(), kk=(b&&b.dataset&&b.dataset.k)||S.attK; writeAtt(ds,kk,(doc,dd)=>{ const x=doc.days[dd]=doc.days[dd]||{p:[],l:[]}; x.p=x.p||[]; x.l=x.l||[]; if(x.p.includes(v)||x.l.includes(v)){ x.p=x.p.filter(z=>z!==v); x.l=x.l.filter(z=>z!==v); S.attWho=v; } else { x.p.push(v); if(x.r){ delete x.r[v]; if(!Object.keys(x.r).length) delete x.r; } if(S.attWho===v) S.attWho=''; } }); render(); break; }

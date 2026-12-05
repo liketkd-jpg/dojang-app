@@ -2370,14 +2370,8 @@ function viewPlink(){
   const code=P.code?`<div class="card" style="margin-top:12px;text-align:center;padding:18px"><div style="font-size:14px;opacity:.8">${esc(P.codeN)} 학부모님 연결 번호</div><div style="font-size:44px;font-weight:800;letter-spacing:8px;margin:6px 0;color:#c8941a">${esc(P.code)}</div><div style="font-size:13px;opacity:.8">30일 안에 쓰셔야 하고, 최대 5번까지 쓸 수 있습니다.</div><div class="row-actions" style="justify-content:center;margin-top:10px"><button type="button" class="btn sm" data-act="plCopy">안내 문구 복사</button></div></div>`:'';
   const list=P.list.length?P.list.map(n=>`<div class="card" style="margin-top:8px;padding:12px"><b>${esc(n.title)}</b>${n.due?` <span class="badge">마감 ${esc(n.due)}</span>`:''}<div style="white-space:pre-wrap;font-size:14px;margin-top:4px">${esc(n.body||'')}</div><div class="row-actions" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="plDel" data-v="${esc(n.id)}">삭제</button></div></div>`).join(''):`<p class="note">${P.loaded?'올린 공지가 없습니다.':'불러오는 중…'}</p>`;
   const won=n=>n>0?Number(n).toLocaleString('ko-KR')+'원':'무료';
-  const flist=(P.forms||[]).length?P.forms.map(f=>{ const A=(P.apps||[]).filter(x=>x.form_id===f.id), paid=A.filter(x=>x.status==='paid').length;
-    return `<div class="card" style="margin-top:8px;padding:12px"><b>${esc(f.title)}</b> <span class="badge">${esc(f.kind)}</span> <span class="badge">${won(f.fee)}</span>${f.due?` <span class="badge">마감 ${esc(f.due)}</span>`:''}${f.open?'':' <span class="badge">접수 닫음</span>'}
-      <div style="font-size:14px;margin-top:4px">신청 ${A.length}명${f.cap?' / 정원 '+f.cap:''} · 입금 확인 ${paid}명</div>
-      <div style="margin-top:6px">${A.length?A.map(x=>`<div class="row-actions" style="gap:8px;align-items:center;margin:4px 0"><span style="min-width:90px"><b>${esc(x.child)}</b></span><span class="badge">${x.status==='paid'?'입금 확인':'입금 대기'}</span>${x.status==='paid'?`<button type="button" class="btn ghost sm" data-act="plUnpaid" data-v="${esc(x.id)}">확인 취소</button>`:`<button type="button" class="btn sm" data-act="plPaid" data-v="${esc(x.id)}">입금 확인</button>`}<button type="button" class="btn ghost sm" data-act="plAppDel" data-v="${esc(x.id)}">신청 삭제</button></div>`).join(''):'<p class="note">아직 신청자가 없습니다.</p>'}</div>
-      <div class="row-actions" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="plFOpen" data-v="${esc(f.id)}">${f.open?'접수 닫기':'접수 다시 열기'}</button><button type="button" class="btn ghost sm" data-act="plFDel" data-v="${esc(f.id)}">항목 삭제</button></div></div>`; }).join(''):`<p class="note">${P.loaded?'만든 신청 항목이 없습니다.':'불러오는 중…'}</p>`;
-  const forms=`<section class="panel"><h2>신청 받기 (심사·특강·합숙)</h2><p class="sec-sub">항목을 만들면 이 도장 학부모 앱의 「신청」 탭에 바로 나옵니다. 학부모가 신청하면 아래 목록에 이름이 생기고, 입금을 확인하면 「입금 확인」을 눌러 주세요.</p>
-    <div style="display:grid;gap:8px"><select id="pfK" style="min-height:44px;font-size:16px"><option>승급심사</option><option>특강</option><option>합숙훈련</option><option>대회</option><option>기타</option></select><input id="pfT" placeholder="제목 (예: 12월 승급심사)" maxlength="60" style="min-height:44px;font-size:16px"><input id="pfE" placeholder="날짜·장소 (예: 12월 20일 토 오후 2시 · 본관)" maxlength="80" style="min-height:44px;font-size:16px"><input id="pfF" type="number" inputmode="numeric" min="0" placeholder="금액(원) — 무료면 0" style="min-height:44px;font-size:16px"><input id="pfB" placeholder="입금 계좌 (예: 국민 123-45-678901 예금주 ○○○)" maxlength="80" style="min-height:44px;font-size:16px"><textarea id="pfD" rows="3" placeholder="안내 내용 (준비물, 시간 등)" style="font-size:16px"></textarea><label style="font-size:14px">신청 마감일(선택) <input id="pfDue" type="date" style="min-height:40px"></label><input id="pfC" type="number" inputmode="numeric" min="1" placeholder="정원(선택)" style="min-height:44px;font-size:16px"><div class="row-actions"><button type="button" class="btn" data-act="plForm">신청 항목 만들기</button></div></div>
-    <h3 style="margin-top:16px">만든 신청 항목</h3>${flist}</section>`;
+  const flist=(P.forms||[]).filter(f=>f.open).map(f=>{ const A=(P.apps||[]).filter(x=>x.form_id===f.id); return `<div class="card" style="margin-top:8px;padding:12px"><b>${esc(f.title)}</b> <span class="badge">${esc(f.kind)}</span> <span class="badge">${won(f.fee)}</span>${f.due?` <span class="badge">마감 ${esc(f.due)}</span>`:''}<div style="font-size:14px;margin-top:4px">학부모 신청 ${A.length}명 · 입금 확인 ${A.filter(x=>x.status==='paid').length}명</div></div>`; }).join('')||`<p class="note">${P.loaded?'학부모 앱에 올라간 신청이 없습니다.':'불러오는 중…'}</p>`;
+  const forms=`<section class="panel"><h2>학부모 앱에 올라간 신청</h2><p class="sec-sub">신청은 평소처럼 <b>각종 신청 → 새 신청 만들기</b>에서 만드세요. 만든 신청 안에서 「학부모 앱에 올리기」를 누르면 여기와 학부모 앱의 「신청」 탭에 나옵니다. 학부모가 신청하면 그 신청의 명단과 수납에 자동으로 들어갑니다.</p>${flist}</section>`;
   return forms+`<section class="panel"><h2>학부모 연결 번호</h2><p class="sec-sub">학생을 고르고 「번호 만들기」를 누르면 6자리 번호가 나옵니다. 학부모님께 문자로 보내 주세요. 학부모 앱에서 이 번호를 넣으면 내 아이 소식만 보입니다.</p>
     <input id="plQ" type="search" placeholder="학생 이름 검색" value="${esc(P.q||'')}" autocomplete="off" style="width:100%;min-height:46px;font-size:16px"><div id="plList" style="margin:8px 0;max-height:220px;overflow:auto">${plListHtml()}</div><div class="row-actions" style="gap:8px;align-items:center"><b>${P.sel?esc(P.sel):'학생을 눌러 고르세요'}</b><button type="button" class="btn" data-act="plMake">번호 만들기</button></div>${code}</section>
   <section class="panel"><h2>학부모 공지 올리기</h2><p class="sec-sub">올리면 이 도장 학부모 앱에 바로 보입니다. 마감일을 넣으면 앱 위쪽 띠에 남은 날짜가 나옵니다.</p>
@@ -2406,6 +2400,61 @@ async function plAct(a,v,b){
     if(a==='plDel'){ if(!confirm('이 공지를 지울까요?')) return; const r=await window.sbClient().from('parent_notices').delete().eq('dojang',plD()).eq('id',v); if(r.error) throw r.error; toast('지웠습니다.'); await plLoad(); return; }
   }catch(e){ toast('실패: '+String((e&&e.message)||e).slice(0,80),true); }
 }
+
+/* ---- 각종 신청 ↔ 학부모 앱 연동 ---- */
+const ppD=n=>{ const m=String(n||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?(+m[2])+'월 '+(+m[3])+'일':''; };
+function ppLastBank(){ let b=''; try{ [...S.ev.values()].forEach(e=>{ if(e.pp&&e.pp.bank) b=e.pp.bank; }); }catch(x){} return b; }
+function ppPanel(e){
+  if(MODE==='central'||isDriver()||e.k==='gukgi'||e.k==='supply') return '';
+  const pp=Object.assign({},e.pp||{},(S.ppF&&S.ppF[e.eid])||{}), on=!!(e.pp&&e.pp.on), A=(S.pl.apps||[]).filter(a=>a.form_id===e.eid);
+  return `<section class="panel" id="ppBox"><h2>학부모 앱에 올리기 ${on?'<span class="badge">올라가 있음</span>':''}</h2><p class="sec-sub">${on?`학부모 앱 「신청」 탭에 나오고 있습니다. 지금까지 학부모 신청 ${A.length}명. 신청한 아이는 아래 명단에 자동으로 들어옵니다. 이름·참가비·날짜를 위에서 고쳤다면 「저장」을 눌러 주세요.`:'올리면 이 도장 학부모님들이 앱에서 이 신청을 보고 아이 이름으로 신청할 수 있습니다. 신청한 아이는 명단과 수납에 자동으로 들어옵니다.'}</p>
+    <div style="display:grid;gap:8px"><input id="ppEv" placeholder="날짜·장소 (예: 12월 20일 토 오후 2시 · 본관)" maxlength="80" value="${esc(pp.ev||ppD(e.dt))}" style="min-height:44px;font-size:16px;width:100%;padding:0 12px;border:1px solid var(--line,#ccd);border-radius:10px"><input id="ppBank" placeholder="입금 계좌 (예: 국민 123-45-678901 예금주 ○○○)" maxlength="80" value="${esc(pp.bank||ppLastBank())}" style="min-height:44px;font-size:16px;width:100%;padding:0 12px;border:1px solid var(--line,#ccd);border-radius:10px"><textarea id="ppBody" rows="3" placeholder="안내 내용 (준비물, 시간 등)" style="font-size:16px;width:100%;padding:8px 12px;border:1px solid var(--line,#ccd);border-radius:10px">${esc(pp.body||'')}</textarea><label style="font-size:14px">신청 마감일(선택) <input id="ppDue" type="date" value="${esc(pp.due||'')}" style="min-height:40px;padding:0 8px"></label>
+    <div class="row-actions"><button type="button" class="btn" data-act="evPpOn">${on?'저장':'학부모 앱에 올리기'}</button>${on?'<button type="button" class="btn ghost" data-act="evPpOff">내리기</button>':''}</div></div></section>`;
+}
+async function ppPush(eid,open){
+  const e=S.ev.get(eid); if(!e||!e.pp) return;
+  const r=await window.sbClient().from('parent_forms').upsert({dojang:plD(),id:eid,kind:evKN(e.k),title:e.t||evDefTitle(e.k,e.dt),body:e.pp.body||'',event_date:e.pp.ev||'',fee:+e.fee||0,bank:e.pp.bank||'',due:e.pp.due||null,open:!!open},{onConflict:'dojang,id'});
+  if(r.error) throw r.error;
+}
+async function ppAct(a){
+  const $v=id=>((document.getElementById(id)||{}).value||'').trim(), eid=S.evId, e=S.ev.get(eid); if(!e) return;
+  try{
+    if(a==='evPpOn'){
+      evWrite(eid,doc=>{ doc.pp=Object.assign({seen:[]},doc.pp||{}, {on:true,ev:$v('ppEv'),bank:$v('ppBank'),body:document.getElementById('ppBody').value.trim(),due:$v('ppDue')}); });
+      await ppPush(eid,true); if(S.ppF) delete S.ppF[eid]; toast('학부모 앱에 올렸습니다.'); await plLoad(); evPaSync(); render(); return; }
+    if(a==='evPpOff'){ if(!confirm('학부모 앱에서 내릴까요? 이미 들어온 신청자 명단은 그대로 남습니다.')) return;
+      evWrite(eid,doc=>{ doc.pp=Object.assign({},doc.pp||{},{on:false}); }); await ppPush(eid,false); toast('내렸습니다.'); await plLoad(); render(); return; }
+  }catch(x){ toast('실패: '+String((x&&x.message)||x).slice(0,80),true); }
+}
+let PA_BUSY=false, PA_FAIL=0;
+async function evPaSync(){
+  if(PA_BUSY||MODE==='central'||isDriver()||PA_FAIL>3||!S.ev) return; PA_BUSY=true; let chg=false;
+  try{
+    const c=window.sbClient(); if(!c) return;
+    const on=[...S.ev.values()].filter(e=>e.pp&&e.pp.on&&e.eid); if(!on.length) return;
+    const r=await c.from('parent_apps').select('*').eq('dojang',plD()).in('form_id',on.map(e=>e.eid)); if(r.error) throw r.error;
+    const apps=r.data||[]; S.pl.apps=apps.concat((S.pl.apps||[]).filter(x=>!on.some(e=>e.eid===x.form_id)));
+    for(const e of on){
+      const A=apps.filter(a=>a.form_id===e.eid), seen=new Set((e.pp&&e.pp.seen)||[]);
+      const add=A.filter(a=>a.status!=='cancel'&&!seen.has(a.child)&&!(e.m||[]).some(m=>m.n===a.child)).map(a=>a.child);
+      const rm=A.filter(a=>a.status==='cancel').map(a=>a.child).filter(n=>{ const m=(e.m||[]).find(x=>x.n===n); return m&&m.src==='app'&&!m.paid; });
+      const fresh=A.filter(a=>a.status!=='cancel'&&!seen.has(a.child)).map(a=>a.child);
+      if(add.length||rm.length||fresh.length){
+        evWrite(e.eid,doc=>{ const ro=evRoster(); add.forEach(n=>{ if(doc.m.some(x=>x.n===n)) return; const rr=ro.find(z=>z.n===n); doc.m.push({n,c:(rr&&rr.kn)||'',paid:false,src:'app'}); });
+          doc.m=doc.m.filter(x=>!rm.includes(x.n)); doc.pp=Object.assign({},doc.pp,{seen:[...new Set([...(doc.pp.seen||[]),...fresh])]}); });
+        chg=true; if(add.length) toast(add.join(', ')+' 학생이 학부모 앱으로 신청했습니다.');
+      }
+      const cur=S.ev.get(e.eid);
+      for(const a of A){ if(a.status==='cancel') continue; const m=((cur&&cur.m)||[]).find(x=>x.n===a.child); if(!m) continue;
+        const want=m.paid?'paid':'applied'; if(a.status!==want){ const u=await c.from('parent_apps').update(want==='paid'?{status:'paid',paid_at:new Date().toISOString()}:{status:'applied',paid_at:null}).eq('id',a.id); if(u.error) throw u.error; a.status=want; chg=true; } }
+    }
+    PA_FAIL=0; const ae=document.activeElement; if(chg&&(S.view==='plink'||S.evId)&&!(ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName))) render();
+  }catch(x){ PA_FAIL++; }
+  finally{ PA_BUSY=false; }
+}
+if(!window.__paT){ window.__paT=setInterval(()=>{ try{ evPaSync(); }catch(x){} },30000); setTimeout(()=>{ try{ evPaSync(); }catch(x){} },6000); }
+
+if(!window.__ppInp){ window.__ppInp=1; document.addEventListener('input',e=>{ const t=e.target, m={ppEv:'ev',ppBank:'bank',ppBody:'body',ppDue:'due'}[t&&t.id]; if(m&&S.evId){ S.ppF=S.ppF||{}; (S.ppF[S.evId]=S.ppF[S.evId]||{})[m]=t.value; } }); }
 
 function viewRcv(){
   if(MODE==='central') return '';
@@ -3603,6 +3652,7 @@ function evWrite(id,mut){
   doc.d=LOCK.id; doc.eid=id; if(!Array.isArray(doc.m)) doc.m=[];
   mut(doc); S.ev.set(id,doc); S.rev++;
   persist('ev/'+id,()=>S.db.doc('ev/'+id).set(doc));
+  if(doc.pp&&doc.pp.on&&typeof evPaSync==='function') setTimeout(()=>{ try{ evPaSync(); }catch(x){} },500);
   if(doc.k==='supply'||(cur&&cur.k==='supply')) setTimeout(()=>{ try{ supReconcile(); }catch(e){} },0);
 }
 function evDelete(id){
@@ -3809,6 +3859,7 @@ function viewEvDetail(){
   return `<section class="panel"><div class="ev-top"><button type="button" class="btn ghost sm" data-act="evBack">← 목록</button><span class="ev-kind k-${e.k}">${evKN(e.k)}</span><button type="button" class="btn ghost sm ev-del ${S.evDelArm===S.evId?'arm':''}" data-act="evDel">${S.evDelArm===S.evId?'정말 삭제':'회차 삭제'}</button></div>
     <div class="ev-row"><label class="ev-f">이름<input class="inp" data-evf="t" value="${esc(e.t||'')}" placeholder="${esc(evDefTitle(e.k,e.dt))}"></label><label class="ev-f">날짜<input class="inp" type="date" data-evf="dt" value="${esc(e.dt||'')}"></label></div>
     <div class="ev-row">${fees}</div>${e.k==='exam'?(MODE==='central'?'':xiPanel(Array.isArray(e.xi)&&e.xi.length===5?e.xi:xmBaseArr(),'evxi')+(Array.isArray(e.xi)?`<div class="row-actions"><button type="button" class="btn ghost sm" data-act="evXiReset">기본 항목으로 되돌리기</button></div>`:'')):''}</section>
+    ${ppPanel(e)}
     <section class="panel ev-add"><h2>대상 학생 추가</h2>${g?`<div class="ev-pumsel"><small class="ev-lab">추가할 품</small><div class="seg ev-seg" role="group" aria-label="추가할 품">${[1,2,3,4].map(p=>`<button type="button" data-act="evPumSel" data-v="${p}" aria-pressed="${(S.evPumSel||1)===p}">${p}품${(e.pf||{})[p]?` <small>${fmt(e.pf[p])}원</small>`:''}</button>`).join('')}</div></div>`:''}<input class="inp" id="evQ" type="search" enterkeyhint="done" placeholder="이름 검색 (초성·보호자 이름도 가능)" value="${esc(S.evQ||'')}" autocomplete="off" style="width:100%;margin-top:8px"><div id="evRes">${evResHtml(e)}</div>${cls?`<div class="ev-cls"><small class="ev-lab">반 전체 추가</small>${cls}</div>`:''}${pv}</section>
     ${EVAPPLY?`<section class="panel"><b>신청 ${s.n}명 · 납부 ${s.paid}명 · 미납 ${s.unpaid}명</b><p class="note">신청자는 수납 > 각종신청 수납에 자동으로 올라갑니다. 납부 체크는 그쪽에서 합니다.</p><button type="button" class="btn" data-act="evToPay">수납에서 납부 체크하기</button></section>`:evKpis(s)}
     ${EVAPPLY?'':gk}
@@ -3877,6 +3928,7 @@ function evClick(a,b,v){
       if(a==='evAddCls') toast(fresh.length+'명을 추가했습니다.');
       const wasQ=a==='evAdd'&&!!(S.evQ||'').trim(); if(a==='evAdd') S.evQ=''; evKeep(wasQ); return true;
     }
+    case 'evPpOn': case 'evPpOff': ppAct(a); return true;
     case 'evPay': {
       const n=b.dataset.n;
       evWrite(S.evId,doc=>{ const m=doc.m.find(x=>x.n===n); if(!m) return; if(m.paid){ delete m.paid; delete m.dt; delete m.pa; } else { m.paid=true; m.dt=todayStr(); m.pa=evFee(doc,m); } });

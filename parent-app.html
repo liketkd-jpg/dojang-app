@@ -475,6 +475,10 @@ document.addEventListener('click',e=>{
   if(a==='ob'){ obStep=0; ob(); return; }
   if(a==='rbGo'||a==='rbAdd'){ rbRedeem(a); return; }
   if(a==='rbOut'){ rbOut(); return; }
+  if(a==='rbForm'){ rbForm(+v); return; }
+  if(a==='rbApply'){ rbApply(); return; }
+  if(a==='rbCancel'){ rbCancel(v); return; }
+  if(a==='rbCard'){ toast('카드 결제는 준비 중입니다. 계좌이체를 이용해 주세요'); return; }
   if(a==='rbPushOn'){ rbPushOn(); return; }
   if(a==='rbPushOff'){ rbPushOff(); return; }
   if(SH[a]) SH[a]();
@@ -544,6 +548,48 @@ function rideCard(k){
   }
   return `<section class="pad mt"><div class="card live"><div class="lab">${lab}</div><p class="msg">${esc(msg)}</p><p class="when">${esc(when)}</p></div></section>`;
 }
+RB.forms=[]; RB.apps=[]; RB.fsel=null;
+const won=n=>n>0?Number(n).toLocaleString('ko-KR')+'원':'무료';
+const dd=x=>x?(new Date(x+'T00:00:00+09:00').getMonth()+1)+'월 '+(new Date(x+'T00:00:00+09:00').getDate())+'일':'';
+const myApp=(f,kid)=>RB.apps.find(a=>a.dojang===f.dojang&&a.form_id===f.id&&a.child===kid&&a.status!=='cancel');
+const fexp=f=>f.due&&f.due<rbToday();
+async function rbForms(){
+  try{
+    const dj=[...new Set(KIDS.map(x=>x.dojang))];
+    const f=await sb.from('parent_forms').select('*').in('dojang',dj).eq('open',true).order('created_at',{ascending:false});
+    const a=await sb.from('parent_apps').select('*');
+    if(!f.error&&f.data){ const x=JSON.stringify(f.data)+JSON.stringify(a.data||[]); const y=JSON.stringify(RB.forms)+JSON.stringify(RB.apps); RB.forms=f.data; RB.apps=(a&&a.data)||[]; return x!==y; }
+  }catch(e){}
+  return false;
+}
+function frows(kd,kid){
+  const L=RB.forms.filter(f=>f.dojang===kd);
+  if(!L.length) return '<p class="sub" style="padding:20px 0">지금 받고 있는 신청이 없습니다.</p>';
+  return L.map(f=>{ const i=RB.forms.indexOf(f), a=myApp(f,kid);
+    const tag=a?`<span class="chip">${a.status==='paid'?'입금 확인':'신청 완료'}</span>`:(fexp(f)?'<span class="chip">마감</span>':`<span class="chip hot">${f.due?'~'+dd(f.due):'접수 중'}</span>`);
+    return `<button class="row" data-act="rbForm" data-v="${i}"><div><b>${esc(f.title)}</b><span>${esc(f.kind)} · ${won(f.fee)}${f.event_date?' · '+esc(f.event_date):''}</span></div><em>${tag}</em></button>`; }).join('');
+}
+function rbForm(i){
+  const f=RB.forms[i]; if(!f) return; RB.fsel=f; const k=KIDS[S.kid], a=myApp(f,k.name);
+  const bank=f.bank?`<p class="meta" style="margin:18px 0 4px">입금 계좌</p><p style="font-size:17px;font-weight:650;margin:0">${esc(f.bank)}</p>`:'';
+  let foot;
+  if(a) foot=`<p class="meta" style="margin:16px 0 8px">${a.status==='paid'?'입금이 확인되었습니다. 참가가 확정되었습니다.':'신청이 접수되었습니다. 아래 계좌로 입금해 주시면 도장에서 확인 후 확정합니다.'}</p>${a.status==='applied'?`<button class="btn full" data-act="rbCancel" data-v="${a.id}">신청 취소</button>`:''}`;
+  else if(fexp(f)) foot='<p class="meta" style="margin:16px 0 0">신청 기간이 지났습니다.</p>';
+  else foot=`<div style="margin:18px 0 6px"><span class="meta">결제 방법</span></div><div class="list" style="margin:8px 0 14px"><div class="row"><span class="ic">${ic('check')}</span><div><b>계좌이체</b><span>신청 뒤 안내 계좌로 입금</span></div></div><button class="row" data-act="rbCard"><span class="ic" style="opacity:.5">${ic('mail')}</span><div style="opacity:.55"><b>카드 결제</b><span>준비 중입니다</span></div></button></div><button class="btn gold full" data-act="rbApply">${esc(k.name)} 신청하기</button>`;
+  sheet(`<span class="chip">${esc(f.kind)}</span><h2 style="margin-top:12px">${esc(f.title)}</h2><p class="meta" style="margin-top:2px">${won(f.fee)}${f.event_date?' · '+esc(f.event_date):''}${f.due?' · 신청 마감 '+dd(f.due):''}</p>${f.body?body(f.body):''}${bank}${foot}`);
+}
+async function rbApply(){
+  const f=RB.fsel, k=KIDS[S.kid]; if(!f) return;
+  const r=await sb.rpc('apply_form',{p_dojang:f.dojang,p_form:f.id,p_child:k.name,p_pay:'transfer'});
+  if(r.error){ toast(String(r.error.message||'신청하지 못했습니다').slice(0,40)); return; }
+  await rbForms(); toast('신청되었습니다'); rbForm(RB.forms.indexOf(f)); render();
+}
+async function rbCancel(id){
+  if(!confirm('신청을 취소할까요?')) return;
+  const r=await sb.rpc('cancel_app',{p_id:id});
+  if(r.error){ toast(String(r.error.message||'취소하지 못했습니다').slice(0,40)); return; }
+  await rbForms(); closeSheet(); render(); toast('신청이 취소되었습니다');
+}
 async function rbFeed(){
   if(!sb||!RB.ready) return;
   try{
@@ -554,7 +600,8 @@ async function rbFeed(){
     const dj=[...new Set(KIDS.map(x=>x.dojang))];
     const nn=await sb.from('parent_notices').select('*').in('dojang',dj).order('created_at',{ascending:false});
     if(!nn.error&&nn.data){ const all=nn.data.map(x=>({k:x.due?'마감':'안내',t:x.title,b:x.body||'',due:x.due||null,dj:x.dojang})); if(JSON.stringify(all)!==JSON.stringify(RB.all)){ RB.all=all; changed=true; } }
-    if(changed&&S.tab==='home'&&!document.querySelector('.ob')&&!$('#sheet').classList.contains('on')) render();
+    if(await rbForms()&&S.tab==='apply') changed=true;
+    if(changed&&(S.tab==='home'||S.tab==='apply')&&!document.querySelector('.ob')&&!$('#sheet').classList.contains('on')) render();
   }catch(e){}
 }
 setInterval(rbFeed,15000);
@@ -567,9 +614,10 @@ function realRender(){
   const soon=`<section class="pad mt"><div class="card live"><div class="lab">곧 연결됩니다</div><p class="msg">출석과 승급 심사표는 차례로 연결됩니다. 차량 소식은 홈에서 바로 볼 수 있습니다.</p><p class="when">먼저 도장 공지를 이 앱에서 받아 보세요.</p></div></section>`;
   let view;
   if(S.tab==='notices') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">공지<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section><div class="list" style="margin:16px 20px 0">${NOTICES.length?nrows():'<p class="sub" style="padding:20px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
-  else if(S.tab==='me') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${pushCard()}${soon}<div class="sec"><h2>자녀 더 연결하기</h2></div><section class="pad"><div class="card"><p class="when" style="margin:0 0 10px">형제·자매가 있으면 새 연결 번호를 넣어 주세요.</p><input id="rbCode" inputmode="numeric" maxlength="6" placeholder="연결 번호 6자리" style="width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(16,28,68,.7);color:var(--ivory);font:inherit;font-size:17px"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:20px;margin:8px 0"></p><button class="btn gold full" data-act="rbAdd">연결하기</button></div></section><section class="pad" style="margin-top:14px"><button class="btn full" data-act="rbOut">이 기기에서 연결 끊기</button></section><p class="when" style="text-align:center;margin:22px 0 0;padding-bottom:110px">앱 버전 r6 · 연결된 자녀 ${KIDS.length}명</p></div>`;
+  else if(S.tab==='apply') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">신청<span>.</span></h1><p class="sub">${esc(k.name)} · ${esc(DOJANG)}</p></section><div class="list" style="margin:16px 20px 0">${frows(kd,k.name)}</div></div>`;
+  else if(S.tab==='me') view=`<div class="tab"><section class="greet"><h1 class="name" style="font-size:34px">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${pushCard()}${soon}<div class="sec"><h2>자녀 더 연결하기</h2></div><section class="pad"><div class="card"><p class="when" style="margin:0 0 10px">형제·자매가 있으면 새 연결 번호를 넣어 주세요.</p><input id="rbCode" inputmode="numeric" maxlength="6" placeholder="연결 번호 6자리" style="width:100%;height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:rgba(16,28,68,.7);color:var(--ivory);font:inherit;font-size:17px"><p id="rbMsg" style="color:#ff9a9a;font-size:14px;min-height:20px;margin:8px 0"></p><button class="btn gold full" data-act="rbAdd">연결하기</button></div></section><section class="pad" style="margin-top:14px"><button class="btn full" data-act="rbOut">이 기기에서 연결 끊기</button></section><p class="when" style="text-align:center;margin:22px 0 0;padding-bottom:110px">앱 버전 r7 · 연결된 자녀 ${KIDS.length}명</p></div>`;
   else view=`<div class="tab">${NOTICES.length?tickHtml():''}<section class="greet"><div class="date">${d.getMonth()+1}월 ${d.getDate()}일 ${wk}요일</div><h1 class="name">${esc(k.name)}<span>.</span></h1><p class="sub">${esc(DOJANG)}</p></section>${rideCard(k)}${RB.push.state==='on'?'':pushCard()}<div class="sec"><h2>공지</h2></div><div class="list" style="margin:0 20px">${NOTICES.length?nrows():'<p class="sub" style="padding:10px 0">올라온 공지가 없습니다.</p>'}</div></div>`;
-  const tabs=[['home','홈','home'],['notices','공지','info'],['me','내 아이','kid']];
+  const tabs=[['home','홈','home'],['apply','신청','cal'],['notices','공지','info'],['me','내 아이','kid']];
   $('#app').innerHTML=barHtml()+view+`<nav class="tabs" aria-label="메뉴">${tabs.map(t=>`<button data-act="tab" data-v="${t[0]}" ${S.tab===t[0]?'aria-current="page"':''}>${ic(t[2])}<span>${t[1]}</span></button>`).join('')}</nav>`;
   startTick();
 }
@@ -582,6 +630,7 @@ async function rbLoad(){
   const n=await sb.from('parent_notices').select('*').in('dojang',[...new Set(L.map(x=>x.dojang))]).order('created_at',{ascending:false});
   RB.all=((n&&n.data)||[]).map(x=>({k:x.due?'마감':'안내',t:x.title,b:x.body||'',due:x.due||null,dj:x.dojang}));
   TODAY=new Date(new Date().toDateString());
+  await rbForms();
   await rbPushCheck(); S.kid=Math.min(S.kid,KIDS.length-1); RB.ready=true; $('#obHost').innerHTML=''; await rbFeed(); render();
 }
 async function rbRedeem(a){

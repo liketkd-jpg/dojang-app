@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘 할 일</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="today-192.png">
+<link rel="apple-touch-icon" href="today-180.png">
+<meta name="theme-color" content="#0a1430">
+<style>
+html,body{margin:0;height:100%;background:#0a1430;color:#f3efe2;font-family:"Noto Sans KR",system-ui,sans-serif}
+main{min-height:100%;display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box}
+img{width:150px;height:150px;border-radius:34px;box-shadow:0 0 0 2px #d4af37}
+small{display:block;margin-top:22px;color:#d4af37;font-weight:700;letter-spacing:.08em}
+h1{margin:4px 0 22px;font-size:34px}
+a{display:inline-block;background:#d4af37;color:#1a1400;font-weight:700;font-size:19px;text-decoration:none;padding:14px 26px;border-radius:14px}
+p{color:#9ea9c9;font-size:14px;margin-top:16px}
+</style></head>
+<body><main><div>
+<img src="today-512.png" alt="">
+<small>KICKSTART UP</small><h1>오늘 할 일</h1>
+<a id="go" href="https://claude.ai/artifact/66CbL8vAyQUbCu63obwzRq">일정 열기</a>
+<p>잠시 뒤 자동으로 열립니다</p>
+</div></main>
+<script>setTimeout(function(){location.replace(document.getElementById('go').href)},600)</script>
+</body></html>

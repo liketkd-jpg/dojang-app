@@ -1,0 +1,17 @@
+{
+ "id": "/dojang-app/today/",
+ "name": "오늘 할 일 · KICKSTART UP",
+ "short_name": "오늘 할 일",
+ "display": "standalone",
+ "background_color": "#0a1430",
+ "theme_color": "#0a1430",
+ "start_url": "./",
+ "scope": "./",
+ "lang": "ko",
+ "icons": [
+  {"src": "today-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+  {"src": "today-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+  {"src": "today-mask-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+  {"src": "today-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}

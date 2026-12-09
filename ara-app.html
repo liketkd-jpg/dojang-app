@@ -51,9 +51,44 @@ function makeDb(c){
     return out;
   }
   async function fetchDoc(p){ var r=await c.from('docs').select('data').eq('dojang',D).eq('path',p).maybeSingle(); if(r.error) throw mkErr(r.error); return r.data?r.data.data:undefined; }
+  /* ---------- 안전장치: 원생 명단이 갑자기 비거나 반 넘게 줄어든 저장은 막습니다 ---------- */
+  function guardBanner(msg){ try{ var b=document.getElementById('sbGuard'); if(!b){ b=document.createElement('div'); b.id='sbGuard'; b.setAttribute('role','alert'); b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99998;background:#b3261e;color:#fff;padding:12px 16px;font:600 14px/1.5 system-ui,"Malgun Gothic",sans-serif;text-align:center'; document.body.appendChild(b); } b.textContent=msg; }catch(e){} }
+  async function guardCheck(p,val){
+    if(p!=='meta/students') return;
+    var old=cache.has(p)?cache.get(p):undefined; if(old===undefined){ try{ old=await fetchDoc(p); }catch(e){ old=undefined; } }
+    var on=(old&&Array.isArray(old.list))?old.list.length:0, nn=(val&&Array.isArray(val.list))?val.list.length:0;
+    if(on>=10&&nn<on*0.5){ guardBanner('원생 명단이 갑자기 '+on+'명에서 '+nn+'명으로 줄어들어 저장을 막았습니다. 화면을 새로고침(F5)한 뒤 원장님께 알려 주세요.'); var e=new Error('원생 명단이 갑자기 줄어들어 저장을 막았습니다.'); e.code='sb-guard'; throw e; }
+  }
+  /* ---------- 자동 백업: 하루 한 번 + 화면을 닫거나 숨길 때, 서버에 날짜별 보관(최근 14일) ---------- */
+  var bkBusy=false, bkLast=0;
+  function kstDay(d){ return new Date((d||Date.now())+9*3600*1000).toISOString().slice(0,10); }
+  function stuN(o){ return (o&&o.list&&Array.isArray(o.list))?o.list.length:0; }
+  async function runBackup(reason){
+    if(bkBusy||IS_CENTRAL) return; if((window.SB_ROLE||'')==='기사') return;
+    if(!cache.has('meta/students')||!cache.has('config/main')) return;
+    var cur=stuN(cache.get('meta/students')); if(cur<1) return;
+    bkBusy=true;
+    try{
+      var key='bak/d-'+kstDay(), prev=null; try{ prev=await fetchDoc(key); }catch(e){ prev=null; }
+      var prevN=prev&&prev.docs&&prev.docs['meta/students']?stuN(prev.docs['meta/students']):0;
+      if(prev&&reason!=='exit') return;
+      if(prev&&cur<prevN*0.8) return;
+      var docs={}, n=0; cache.forEach(function(v,path){ var col=colOf(path); if(col==='photo'||col==='bak') return; docs[path]=v; n++; });
+      var r=await c.from('docs').upsert({dojang:D,path:key,data:{at:new Date().toISOString(),reason:reason,n:n,students:cur,docs:docs},updated_at:new Date().toISOString()},{onConflict:'dojang,path'});
+      if(r.error){ console.warn('자동 백업 실패',r.error.message); return; }
+      bkLast=Date.now(); window.SB_LAST_BACKUP=new Date().toISOString();
+      try{ var rows=await c.from('docs').select('path').eq('dojang',D).like('path','bak/d-%').order('path',{ascending:false}); var all=(rows.data||[]).map(function(x){ return x.path; }); var drop=all.slice(14); for(var i=0;i<drop.length;i++){ await c.from('docs').delete().eq('dojang',D).eq('path',drop[i]); } }catch(e){}
+    }catch(e){ console.warn('자동 백업 실패',e&&e.message); }
+    finally{ bkBusy=false; }
+  }
+  setTimeout(function(){ runBackup('daily'); },45000);
+  setInterval(function(){ runBackup('daily'); },30*60*1000);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'&&Date.now()-bkLast>10*60*1000) runBackup('exit'); });
+  window.addEventListener('pagehide',function(){ if(Date.now()-bkLast>10*60*1000) runBackup('exit'); });
+  window.sbBackupNow=function(){ bkLast=0; return runBackup('exit'); };
   function docRef(p){
     var ref={
-      set:async function(data,opts){ var val=clone(data); if(opts&&opts.merge){ var cur=cache.has(p)?cache.get(p):await fetchDoc(p); val=deepMerge(cur,val); } var r=await c.from('docs').upsert({dojang:D,path:p,data:val,updated_at:new Date().toISOString()},{onConflict:'dojang,path'}); if(r.error) throw mkErr(r.error); applyRow(p,val,false); },
+      set:async function(data,opts){ var val=clone(data); if(opts&&opts.merge){ var cur=cache.has(p)?cache.get(p):await fetchDoc(p); val=deepMerge(cur,val); } await guardCheck(p,val); var r=await c.from('docs').upsert({dojang:D,path:p,data:val,updated_at:new Date().toISOString()},{onConflict:'dojang,path'}); if(r.error) throw mkErr(r.error); applyRow(p,val,false); },
       update:async function(data){ return ref.set(data,{merge:true}); },
       delete:async function(){ var r=await c.from('docs').delete().eq('dojang',D).eq('path',p); if(r.error) throw mkErr(r.error); applyRow(p,null,true); },
       get:async function(){ var v=await fetchDoc(p); if(v!==undefined) cache.set(p,v); else cache.delete(p); return snapDoc(p); },

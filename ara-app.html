@@ -143,7 +143,25 @@ async function openDb(){
 }
 /* 다운로드 */
 var dl={save:async function(o){ var d=o.data, blob=(d instanceof Blob)?d:new Blob([d],{type:'application/octet-stream'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=o.filename; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500); }};
-window.claude={use:async function(name){ if(name==='db') return openDb(); if(name==='downloads') return dl; return null; }};
+/* 영수증 읽기: 서버 함수(receipt-ai)가 Claude에게 사진을 보내 글자를 읽어 옵니다 */
+function smpErr(code,msg){ var e=new Error(msg||code); e.code=code; return e; }
+var smpShim={
+  limits:async function(){ return {images:{maxCount:10}}; },
+  json:async function(prompt,o){
+    o=o||{}; var imgs=o.images||[]; if(!imgs.length) throw smpErr('images_unavailable');
+    if(o.signal&&o.signal.aborted) throw smpErr('cancelled');
+    var b=imgs[0];
+    var b64=await new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result).split(',')[1]||''); }; r.onerror=function(){ rej(smpErr('image_rejected')); }; r.readAsDataURL(b); });
+    var r;
+    try{ r=await getClient().functions.invoke('receipt-ai',{body:{prompt:prompt,image:b64,mime:(b.type||'image/jpeg')}}); }catch(e){ throw smpErr('error'); }
+    if(o.signal&&o.signal.aborted) throw smpErr('cancelled');
+    if(r.error){ var code='error'; try{ var cx=r.error.context; if(cx&&cx.json){ var jj=await cx.json(); code=(jj&&jj.code)||code; } else if(cx&&cx.status===404) code='sampling_disabled'; }catch(e){} if(/not found|404/i.test(String(r.error.message||''))) code='sampling_disabled'; throw smpErr(code); }
+    var t=String((r.data&&r.data.text)||'').replace(/```json|```/g,'').trim(); var i=t.indexOf('{'), k=t.lastIndexOf('}');
+    if(i<0||k<i) throw smpErr('invalid_json');
+    try{ return JSON.parse(t.slice(i,k+1)); }catch(e){ throw smpErr('invalid_json'); }
+  }
+};
+window.claude={use:async function(name){ if(name==='db') return openDb(); if(name==='downloads') return dl; if(name==='sample') return smpShim; return null; }};
 window.sbLogout=async function(){ try{ await getClient().auth.signOut(); }catch(e){} location.reload(); };
 document.addEventListener('click',function(e){ var t=e.target.closest&&e.target.closest('[data-sb="out"]'); if(t){ e.preventDefault(); window.sbLogout(); } },true);
 window.sbClient=function(){ return getClient(); };
@@ -1921,7 +1939,7 @@ async function exRead(files){
       ex.date=okd?j.paidAt:todayStr(); ex.dateRead=okd; ex.a=+j.amount>0?Math.round(+j.amount):0; ex.merchant=String(j.merchant||'').trim(); ex.memo=String(j.memo||'').trim(); ex.note=String(j.note||'');
       const g=exGuess(ex.merchant+' '+ex.memo,j.category); ex.i=g.id; ex.src=g.src; ex.d=LOCK?LOCK.id:(S.form.d||(S.cfg.dojangs[0]||{}).id||'');
       ex.status='ready'; exDupe(ex);
-    }catch(e){ if(e&&e.code==='cancelled'){ S.ex=S.ex.filter(z=>z!==ex); } else { ex.status='error'; ex.err=rcErr(e); } }
+    }catch(e){ if(e&&e.code==='cancelled'){ S.ex=S.ex.filter(z=>z!==ex); } else if(e&&e.code==='sampling_disabled'){ S.ex=S.ex.filter(z=>z!==ex); S.rcCan=false; S.ex.unshift(newExManual(ex.thumb,'자동 인식을 쓸 수 없어 직접 입력합니다.')); } else { ex.status='error'; ex.err=rcErr(e); } }
     render();
   }
 }
@@ -3533,7 +3551,7 @@ function rcPrompt(d){ const ym=S.year*100+S.month; const names=monthStudents(d,y
 - note: 읽기 어렵거나 불확실한 부분이 있으면 한 줄로 설명, 없으면 "".
 카드번호, 승인번호, 사업자번호 같은 번호는 읽지도 답에 넣지도 마세요. 이름 판독 참고용 원생 명단(이 이름이 반드시 있다고 가정하지 말고, 적힌 글자를 그대로 읽으세요): ${names.slice(0,250).join(', ')}
 예: {"amount":300000,"paidAt":"2026-10-12","handwriting":["교육비 홍길동, 홍길순"],"entries":[{"names":["홍길동","홍길순"],"item":"교육비","amount":null}],"note":""}`; }
-function rcErr(e){ const c=e&&e.code; return ({not_granted:'Claude 사용을 허용하지 않아 영수증을 읽을 수 없습니다.',sampling_disabled:'이 계정에서는 영수증 읽기를 쓸 수 없습니다.',rate_limited:'요청이 많거나 사용 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',image_rejected:'사진 형식이나 크기를 읽을 수 없습니다. 다른 사진으로 시도해 주세요.',invalid_json:'결과를 해석하지 못했습니다. 사진을 더 밝고 또렷하게 찍어 다시 올려 주세요.',session_expired:'다시 로그인해 주세요.',images_unavailable:'이 화면에서는 사진을 읽을 수 없습니다.',refused:'이 사진은 읽을 수 없습니다.'})[c]||'읽는 중 문제가 생겼습니다. 다시 시도해 주세요.'; }
+function rcErr(e){ const c=e&&e.code; return ({not_granted:'Claude 사용을 허용하지 않아 영수증을 읽을 수 없습니다.',sampling_disabled:'영수증 읽기 연결이 아직 준비되지 않았습니다. 원장님께 알려 주세요.',not_granted:'이 계정은 영수증 읽기를 쓸 수 없습니다.',rate_limited:'요청이 많거나 사용 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.',image_rejected:'사진 형식이나 크기를 읽을 수 없습니다. 다른 사진으로 시도해 주세요.',invalid_json:'결과를 해석하지 못했습니다. 사진을 더 밝고 또렷하게 찍어 다시 올려 주세요.',session_expired:'다시 로그인해 주세요.',images_unavailable:'이 화면에서는 사진을 읽을 수 없습니다.',refused:'이 사진은 읽을 수 없습니다.'})[c]||'읽는 중 문제가 생겼습니다. 다시 시도해 주세요.'; }
 function prepImage(file){
   return new Promise(res=>{ try{ const url=URL.createObjectURL(file), im=new Image(); im.onload=()=>{ try{ const M=1600, k=Math.min(1,M/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
         const t=document.createElement('canvas'), tk=168/Math.max(im.width,im.height); t.width=Math.round(im.width*tk); t.height=Math.round(im.height*tk); t.getContext('2d').drawImage(im,0,0,t.width,t.height);
@@ -3551,7 +3569,7 @@ async function rcRead(files){
       rc.total=+j.amount>0?Math.round(+j.amount):0; rc.date=/^\d{4}-\d{2}-\d{2}$/.test(j.paidAt||'')?j.paidAt:todayStr(); rc.dateRead=/^\d{4}-\d{2}-\d{2}$/.test(j.paidAt||'');
       rc.hand=Array.isArray(j.handwriting)?j.handwriting.map(String):[]; rc.entries=Array.isArray(j.entries)?j.entries:[]; rc.note=String(j.note||'');
       const ym=+rc.date.slice(0,4)*100+ +rc.date.slice(5,7); rcBuild(rc,d,ym); rc.status='ready'; rc.dupe=(S.bankDone.done||[]).includes(rcKey(rc)); if(rcAutoOn()&&rcConfident(rc)){ rc.auto=true; rcApply(rc); }
-    }catch(e){ if(e&&e.code==='cancelled'){ S.rc=S.rc.filter(z=>z!==rc); } else { rc.status='error'; rc.err=rcErr(e); } }
+    }catch(e){ if(e&&e.code==='cancelled'){ S.rc=S.rc.filter(z=>z!==rc); } else if(e&&e.code==='sampling_disabled'){ S.rc=S.rc.filter(z=>z!==rc); S.rcCan=false; S.rc.unshift(newRcManual(rc.thumb,'자동 인식을 쓸 수 없어 직접 입력합니다.')); } else { rc.status='error'; rc.err=rcErr(e); } }
     render();
   }
 }

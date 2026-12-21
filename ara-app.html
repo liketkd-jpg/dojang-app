@@ -24,6 +24,33 @@ function deepMerge(a,b){ var o=isObj(a)?clone(a):{}; Object.keys(b||{}).forEach(
 function mkErr(e){ var r=new Error((e&&e.message)||'저장소 오류'); r.code=(e&&(e.code||e.status))||'sb-error'; return r; }
 function getClient(){ if(client) return client; if(!window.supabase||!window.supabase.createClient) throw new Error('슈퍼베이스 도구를 불러오지 못했습니다.'); client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}); return client; }
 
+/* ---------- 인터넷이 끊겼을 때: 마지막으로 저장해 둔 사본을 보기 전용으로 보여 줍니다 ---------- */
+function snapKey(){ return 'snap-'+DOJ; }
+function idbOpen(){ return new Promise(function(res,rej){ try{ var q=indexedDB.open('ks-offline',1); q.onupgradeneeded=function(){ q.result.createObjectStore('snap'); }; q.onsuccess=function(){ res(q.result); }; q.onerror=function(){ rej(q.error); }; }catch(e){ rej(e); } }); }
+async function snapPut(o){ var d=await idbOpen(); return new Promise(function(res,rej){ var t=d.transaction('snap','readwrite'); t.objectStore('snap').put(o,snapKey()); t.oncomplete=function(){ d.close(); res(); }; t.onerror=function(){ rej(t.error); }; }); }
+async function snapGet(){ var d=await idbOpen(); return new Promise(function(res,rej){ var t=d.transaction('snap','readonly'), q=t.objectStore('snap').get(snapKey()); q.onsuccess=function(){ d.close(); res(q.result||null); }; q.onerror=function(){ rej(q.error); }; }); }
+async function snapDel(){ try{ var d=await idbOpen(); await new Promise(function(res){ var t=d.transaction('snap','readwrite'); t.objectStore('snap').delete(snapKey()); t.oncomplete=function(){ d.close(); res(); }; t.onerror=function(){ res(); }; }); }catch(e){} }
+function offBanner(at,onRetry){ try{ var b=document.getElementById('sbOff'); if(!b){ b=document.createElement('div'); b.id='sbOff'; b.setAttribute('role','status'); b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99997;background:#8a5a00;color:#fff;padding:10px 14px;font:600 14px/1.5 system-ui,"Malgun Gothic",sans-serif;text-align:center'; document.body.appendChild(b); }
+  var d=new Date(at), t=isNaN(d.getTime())?'':(d.getMonth()+1)+'월 '+d.getDate()+'일 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  b.innerHTML='인터넷이 끊겨 '+(t?t+'에 저장해 둔 ':'마지막으로 저장해 둔 ')+'사본을 보여 드립니다. 지금은 보기만 되고 입력·저장은 연결된 뒤에 할 수 있습니다. <button type="button" style="margin-left:8px;padding:4px 12px;border:0;border-radius:6px;background:#fff;color:#5a3b00;font-weight:700;cursor:pointer">다시 연결</button>';
+  b.querySelector('button').onclick=function(){ location.reload(); }; }catch(e){} }
+function makeOfflineDb(snap){
+  var cache=new Map(); Object.keys(snap.docs||{}).forEach(function(p){ cache.set(p,snap.docs[p]); });
+  var colOf=function(p){ return p.split('/')[0]; }, idOf=function(p){ return p.slice(p.indexOf('/')+1); };
+  function snapDoc(p){ var has=cache.has(p), v=has?cache.get(p):undefined; return {exists:has,id:idOf(p),data:function(){ return has?clone(v):undefined; }}; }
+  function snapCol(col){ var docs=[]; cache.forEach(function(v,p){ if(colOf(p)===col&&p.indexOf('/')>0) docs.push({id:idOf(p),data:(function(x){ return function(){ return clone(x); }; })(v)}); }); docs.sort(function(a,b){ return a.id<b.id?-1:a.id>b.id?1:0; }); return {docs:docs,size:docs.length,empty:!docs.length}; }
+  function ro(){ var e=new Error('인터넷이 끊겨 지금은 보기만 됩니다. 연결된 뒤에 다시 시도해 주세요.'); e.code='offline'; return e; }
+  function docRef(p){ return {
+    set:async function(){ throw ro(); }, update:async function(){ throw ro(); }, delete:async function(){ throw ro(); },
+    get:async function(){ return snapDoc(p); },
+    onSnapshot:function(cb){ setTimeout(function(){ try{ cb(snapDoc(p)); }catch(e){ console.error(e); } },0); return function(){}; } }; }
+  function colRef(col){ return {
+    onSnapshot:function(cb){ setTimeout(function(){ try{ cb(snapCol(col)); }catch(e){ console.error(e); } },0); return function(){}; },
+    get:async function(){ return snapCol(col); },
+    doc:function(id){ return docRef(col+'/'+id); } }; }
+  return {doc:docRef,collection:colRef,_cache:cache,_offline:true};
+}
+
 /* ---------- 저장소 어댑터 ---------- */
 function makeDb(c){
   var D=DOJ, cache=new Map(), docL=new Map(), colL=new Map(), colReady=new Set();
@@ -35,7 +62,16 @@ function makeDb(c){
     (docL.get(p)||[]).forEach(function(l){ if(l.ready) try{ l.cb(snapDoc(p)); }catch(e){ console.error(e); } });
     var col=colOf(p); (colL.get(col)||[]).forEach(function(l){ if(l.ready) try{ l.cb(snapCol(col)); }catch(e){ console.error(e); } });
   }
-  function applyRow(p,data,del){ if(del) cache.delete(p); else cache.set(p,data); fire(p); }
+  /* 기기에 사본 남기기: 자료가 바뀌고 15초 뒤, 화면을 숨길 때, 열고 30초 뒤에 저장합니다 */
+  var snapT=0, snapBusy=false, snapN=0;
+  function saveSnap(){ try{ if(snapBusy||IS_CENTRAL||(window.SB_ROLE||'')==='기사'||(window.SB_ROLE||'')==='driver') return; if(!cache.has('meta/students')||!cache.has('config/main')) return;
+    var cur=(function(o){ return (o&&o.list&&Array.isArray(o.list))?o.list.length:0; })(cache.get('meta/students')); if(cur<1||(snapN&&cur<snapN*0.5)) return;
+    snapBusy=true; var docs={}; cache.forEach(function(v,path){ var col=path.split('/')[0]; if(col==='photo'||col==='bak') return; docs[path]=v; });
+    snapPut({at:new Date().toISOString(),role:window.SB_ROLE||'',docs:docs}).then(function(){ snapN=cur; },function(){}).then(function(){ snapBusy=false; }); }catch(e){ snapBusy=false; } }
+  function schedSnap(){ clearTimeout(snapT); snapT=setTimeout(saveSnap,15000); }
+  setTimeout(saveSnap,30000);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') saveSnap(); });
+  function applyRow(p,data,del){ if(del) cache.delete(p); else cache.set(p,data); fire(p); schedSnap(); }
   /* 실시간 알림 */
   var ch=c.channel('docs-'+D).on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'dojang=eq.'+D},function(pl){
     try{
@@ -138,6 +174,11 @@ async function openDb(){
   if(db) return db;
   var c=getClient(), s=await c.auth.getSession(), ok=false;
   if(s&&s.data&&s.data.session){ try{ ok=await checkStaff(c); }catch(e){ ok=false; } }
+  if(!ok){
+    var online=navigator.onLine!==false;
+    if(online){ try{ var ac=new AbortController(), tm=setTimeout(function(){ ac.abort(); },5000); await fetch(SB_URL+'/auth/v1/health',{headers:{apikey:SB_KEY},cache:'no-store',signal:ac.signal}); clearTimeout(tm); }catch(e){ online=false; } }
+    if(!online){ var sn=null; try{ sn=await snapGet(); }catch(e){ sn=null; } if(sn&&sn.docs&&sn.docs['meta/students']){ window.SB_ROLE=sn.role||''; offBanner(sn.at); db=makeOfflineDb(sn); return db; } }
+  }
   if(!ok) await loginUi(c);
   db=makeDb(c); return db;
 }
@@ -162,7 +203,7 @@ var smpShim={
   }
 };
 window.claude={use:async function(name){ if(name==='db') return openDb(); if(name==='downloads') return dl; if(name==='sample') return smpShim; return null; }};
-window.sbLogout=async function(){ try{ await getClient().auth.signOut(); }catch(e){} location.reload(); };
+window.sbLogout=async function(){ try{ await snapDel(); }catch(e){} try{ await getClient().auth.signOut(); }catch(e){} location.reload(); };
 document.addEventListener('click',function(e){ var t=e.target.closest&&e.target.closest('[data-sb="out"]'); if(t){ e.preventDefault(); window.sbLogout(); } },true);
 window.sbClient=function(){ return getClient(); };
 window.__sbTest={makeDb:makeDb};
@@ -1823,12 +1864,12 @@ function viewTable(){
 
 /* ---------- 전체 데이터 백업 · 복원 ---------- */
 const bkKey=()=>'kk_lastbk_'+((LOCK&&LOCK.id)||'all');
-const bkDays=()=>{ const n=S.cfg&&S.cfg.bkDays; return [0,7,14,30].includes(n)?n:7; };
+const bkDays=()=>{ const n=S.cfg&&S.cfg.bkDays; return [0,1,7,14,30].includes(n)?n:1; };
 function bkAge(){ let d=''; try{ d=localStorage.getItem(bkKey())||''; }catch(e){} return d?Math.max(0,Math.round((Date.now()-new Date(d).getTime())/864e5)):null; }
 function bkBanner(){ if(MODE==='central'||isStaff()||!['dash','pay'].includes(S.view)) return ''; const lim=bkDays(); if(!lim) return ''; const a=bkAge(); if(a!==null&&a<lim) return '';
   try{ if(sessionStorage.getItem('ks_bkhide_'+todayStr())) return ''; }catch(e){}
   return `<div class="health" role="status" style="margin-bottom:12px"><b>${a===null?'이 기기에서는 아직 백업한 기록이 없습니다.':'마지막 백업 후 '+a+'일이 지났습니다.'}</b><span>자료가 사라지는 일에 대비해 백업 파일을 보관해 주세요.</span><button type="button" class="hchip" data-act="backup">지금 백업하기</button><button type="button" class="hchip" data-act="bkLater">오늘은 그만 보기</button></div>`; }
-function bkPick(){ return MODE==='central'?'':`<div class="field" style="margin:0 0 10px"><label for="bkDays">백업 알림 주기</label><select id="bkDays" data-bkd="1" aria-label="백업 알림 주기">${[[7,'7일마다'],[14,'14일마다'],[30,'30일마다'],[0,'알리지 않음']].map(([v,l])=>`<option value="${v}" ${bkDays()===v?'selected':''}>${l}</option>`).join('')}</select></div>`; }
+function bkPick(){ return MODE==='central'?'':`<div class="field" style="margin:0 0 10px"><label for="bkDays">백업 알림 주기</label><select id="bkDays" data-bkd="1" aria-label="백업 알림 주기">${[[1,'매일'],[7,'7일마다'],[14,'14일마다'],[30,'30일마다'],[0,'알리지 않음']].map(([v,l])=>`<option value="${v}" ${bkDays()===v?'selected':''}>${l}</option>`).join('')}</select></div>`; }
 function bkLast(){ let d=''; try{ d=localStorage.getItem(bkKey())||''; }catch(e){} if(!d) return `<p class="note" style="margin:0 0 8px"><b>이 기기에서는 아직 백업한 기록이 없습니다.</b> 월말마다 한 번씩 「전체 백업(JSON)」을 눌러 파일을 구글 드라이브나 내 컴퓨터에 보관해 주세요.</p>`+bkPick();
   const days=Math.max(0,Math.round((Date.now()-new Date(d).getTime())/864e5)); return `<p class="note" style="margin:0 0 8px">마지막 백업 버튼을 누른 날: <b>${esc(d)}</b> (${days}일 전)${days>=30?' · <b>30일이 지났습니다. 새로 백업해 주세요.</b>':''}</p>`+bkPick(); }
 function bkData(){

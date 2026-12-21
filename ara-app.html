@@ -580,6 +580,7 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--ac);out
 .ev-kind.k-gukgi{background:#fde9ee;color:#b0243f}
 .ev-kind.k-season{background:#e9f0fe;color:#1f4fc0}
 .ev-kind.k-trip{background:#fff3d1;color:#6b4a00}
+.ev-kind.k-lecture{background:#e3f0ff;color:#0f3f78}
 .ev-kind.k-contest{background:#fde8ec;color:#a3203c}
 .ev-dj{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--ink2)}
 .ev-dj:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
@@ -3190,7 +3191,7 @@ function bankKey(r){ return `${r.raw}|${r.amt}|${r.sender}`; }
 function infoOf(n){ return S.stuInfo.find(x=>x.n===n)||{n,mom:'',dad:'',al:[],fee:0,plan:''}; }
 function monthStudents(d,ym){ const o=[]; classes().forEach(c=>{ payRows(d,ym,c.id).rows.forEach((r,x)=>{ if(r.n&&r.s!=='퇴관') o.push({k:c.id,kn:c.name,x,n:r.n,rest:!!r.s}); }); }); return o; }
 function expectedFee(d,ym,st){ const inf=infoOf(st.n); const ef=effFee(inf); if(ef>0) return ef; let y=ym; for(let q=0;q<6;q++){ const p=S.pay.get(payId(y,d,st.k)); if(p){ const r=(p.rows||[]).find(z=>z.n===st.n); if(r){ const v=rowSum(r,'i1'); if(v>0) return v; } } y=prevYm(y); } return 0; }
-const EV_CAT={exam:['i2','a'],gukgi:['i3','a'],supply:['i4','a'],season:['i5','a'],trip:['i6','a'],contest:['i6','a'],ext:['i6','a']};
+const EV_CAT={exam:['i2','a'],gukgi:['i3','a'],supply:['i4','a'],season:['i5','a'],trip:['i6','a'],lecture:['i6','b'],contest:['i6','a'],ext:['i6','a']};
 function evOpenHits(d,name,amt){ const o=[]; S.ev.forEach((e,key)=>{ if(!e||!e.k||e.d!==d||!EV_CAT[e.k]) return; const m=(e.m||[]).find(x=>x.n===name&&!x.paid); if(m&&amt>0&&evFee(e,m)===amt) o.push({key,e,m}); }); return o; }
 function matchRow(d,r,all,batchHints){
   const base=normName(r.sender)||normName(r.memo); const hint=hintOf(r.sender+' '+r.memo)||null;
@@ -3721,7 +3722,7 @@ function viewSettings(){
 }
 
 /* ---------- 행사 수납 (회차형: 승급심사·국기원심사·동하복·체험학습) ---------- */
-const EV_KINDS=[['exam','승급심사'],['gukgi','국기원심사'],['supply','용품'],['ext','대외비'],['contest','대회'],['trip','체험학습'],['season','동하복']];
+const EV_KINDS=[['exam','승급심사'],['gukgi','국기원심사'],['supply','용품'],['ext','대외비'],['contest','대회'],['trip','체험학습'],['lecture','특강'],['season','동하복']];
 const evKN=k=>(EV_KINDS.find(x=>x[0]===k)||[0,'행사'])[1];
 function evDefTitle(k,dt){
   const y=+String(dt||todayStr()).slice(0,4), m=+String(dt||todayStr()).slice(5,7);
@@ -3731,6 +3732,7 @@ function evDefTitle(k,dt){
   if(k==='contest') return y+'년 '+m+'월 대회';
   if(k==='supply') return y+'년 '+m+'월 용품';
   if(k==='ext') return y+'년 '+m+'월 대외비';
+  if(k==='lecture') return y+'년 '+m+'월 특강';
   return y+'년 '+((m>=3&&m<=6)?'봄':'가을')+' 체험학습';
 }
 function evFee(e,m){ if(m.fee!=null&&m.fee!=='') return +m.fee||0; if(e.k==='supply') return evItTotal(m); return e.k==='gukgi'?(+((e.pf||{})[m.p])||0):(+e.fee||0); }
@@ -3811,7 +3813,7 @@ function evNewForm(){
 }
 
 /* ---------- 행사 수납: 입금 내역(엑셀) → 납부 자동 체크 ---------- */
-const EV_HINT={gukgi:['국기원','심사','품'],exam:['승급','심사'],season:['하복','동복','도복','교복'],trip:['체험','학습','캠프','행사'],contest:['대회','출전','겨루기','품새']};
+const EV_HINT={gukgi:['국기원','심사','품'],exam:['승급','심사'],season:['하복','동복','도복','교복'],trip:['체험','학습','캠프','행사'],lecture:['특강','강습','교실'],contest:['대회','출전','겨루기','품새']};
 function evMatchRow(e,r){
   const base=normName(r.sender)||normName(r.memo); const txt=r.sender+' '+r.memo;
   const kh=(EV_HINT[e.k]||[]).some(w=>txt.includes(w)); const th=hintOf(txt); const tuition=!!(th&&th.i==='i1');
@@ -4414,7 +4416,11 @@ function xmNorm(ex){ if(ex&&!Array.isArray(ex.fl)){ ex.fl=ex.ok?[]:(Array.isArra
 const xmStat=ex=>!ex?'':ex.ok?'1차 합격':ex.fin==='pass'?'재심사 합격':ex.fin==='fail'?'재심사 불합격':'재심사 대상';
 const xmList=()=>{ const act=activeNames(); return xmList0().filter(x=>act.has(x.n)); };
 const xmList0=()=>S.stuInfo.filter(r=>r.ex&&(r.ex.fl||r.ex.sc)).map(r=>({n:r.n,ex:xmNorm(r.ex),r}));
-const xmCanList=()=>xmList().filter(x=>(x.ex.ok||x.ex.fin==='pass')&&!x.ex.applied&&lidx(proStepTo(x.r.belt||'',proStepN()))!==lidx(x.r.belt||''));
+const xmLmSel=()=>{ const P=PRO(); return P.xlm===undefined?String(P.dt||todayStr()).slice(0,7):P.xlm; };
+const xmListM=()=>{ const m=xmLmSel(); return xmList().filter(x=>!m||String(x.ex.dt||'').slice(0,7)===m); };
+function xmLmBar(){ const sel=xmLmSel(), all=xmList(), set=new Set(all.map(x=>String(x.ex.dt||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k))); if(sel) set.add(sel); const ks=[...set].sort().reverse();
+  return `<section class="panel mo-bar"><h2>평가 달 선택</h2><div class="chips xm-mo" role="group" aria-label="평가 달 선택">${ks.map(k=>`<button type="button" class="chip" data-act="xmLm" data-v="${k}" aria-pressed="${sel===k}">${+k.slice(5)}월<small style="opacity:.7"> ${all.filter(x=>String(x.ex.dt||'').slice(0,7)===k).length}</small></button>`).join('')}<button type="button" class="chip" data-act="xmLm" data-v="all" aria-pressed="${!sel}">전체<small style="opacity:.7"> ${all.length}</small></button></div><p class="note" style="margin:8px 0 0">${sel?`${sel.slice(0,4)}년 ${+sel.slice(5)}월에 심사한 학생만 아래 목록·재심사·급수 반영·출력에 나옵니다. 다른 달 평가는 그 달 버튼을 누르면 보입니다.`:'모든 달의 평가가 한꺼번에 보입니다.'}</p></section>`; }
+const xmCanList=()=>xmListM().filter(x=>(x.ex.ok||x.ex.fin==='pass')&&!x.ex.applied&&lidx(proStepTo(x.r.belt||'',proStepN()))!==lidx(x.r.belt||''));
 function xmFin(ex){ ex.fin=ex.fl.length&&ex.clr.length>=ex.fl.length?'pass':'wait'; }
 function xmSave(n){
   const P=PRO(), r=stuRec(n), belt=r.belt||'', kind=xmKind(belt), sc=(P.xsc||[]).map(x=>+x||0), yn=ynIs(n);
@@ -4440,6 +4446,7 @@ function xmClick(a,b,v){
     case 'ynSty': { S.cfg.ynSty=v==='star'?'star':'arrow'; saveCfg(); if(S.kcN) xmCardOpen(S.kcN,S.kcDt); return true; }
     case 'xmKd': P.xkd=v==='p'?'p':v==='y'?'y':'u'; P.xg='all'; render(); return true;
     case 'xmGp': P.xg=v; render(); return true;
+    case 'xmLm': P.xlm=v==='all'?'':v; P.xs=''; render(); return true;
     case 'xmHm': P.hm=(+v>=1&&+v<=12)?String(+v):''; P.hx=''; render(); return true;
     case 'xmBSave': xmBSave(); return true;
     case 'xmHx': P.hx=P.hx===v?'':v; render(); return true;
@@ -4621,7 +4628,7 @@ function xmBSave(){
 }
 function viewXm(){
   const P=PRO();
-  const exs=xmList(), exOf=n=>(exs.find(x=>x.n===n)||{}).ex;
+  const exs=xmListM(), exOf=n=>(exs.find(x=>x.n===n)||{}).ex;
   const edit=P.xs?xmPanel(P.xs):'';
   const wait=exs.filter(x=>!x.ex.ok&&x.ex.fin==='wait');
   const p1=exs.filter(x=>x.ex.ok).sort((a,b)=>a.n.localeCompare(b.n,'ko'));
@@ -4632,7 +4639,7 @@ function viewXm(){
     <div class="row-actions"><button type="button" class="btn ${P.arm==='xmapply'?'arm':''}" data-act="xmApply" ${ap.length?'':'disabled'}>${P.arm==='xmapply'?`정말 ${ap.length}명 올리기`:`1차·재심사 합격자 ${ap.length}명 ${stepTx()} 올리기`}</button><button type="button" class="btn ghost ${P.arm==='xmreset'?'arm':''}" data-act="xmReset" ${exs.length?'':'disabled'}>${P.arm==='xmreset'?'정말 비우기':'평가 명단 비우기 (새 심사)'}</button></div>
     <p class="note">1차 합격자와 재심사 최종 합격자만 올라갑니다. 급수 반영은 승급 올리기와 같은 방식이라 되돌리기와 국기원 대상자 이동이 그대로 적용됩니다.</p></section>`;
   setTimeout(xmLive,0);
-  return `${proTabs()}${xmBoard()}${edit}${xmHistPanel()}${link}${lists}${fin}`;
+  return `${proTabs()}${xmLmBar()}${xmBoard()}${edit}${xmHistPanel()}${link}${lists}${fin}`;
 }
 const exKind=x=>x.ex.kind||xmKind(x.ex.belt||'');
 /* ---------- 월 최우수 수련생 · 연간 베스트 수련생 ---------- */
@@ -4702,7 +4709,7 @@ function xmHist(){ const M=new Map();
 const xmHistOf=dt=>{ const h=xmHist().find(z=>z.dt===dt); return h?h.L:[]; };
 function xmPrData(kind,dt){
   const ro=new Map(evRoster().map(r=>[r.n,r.kn||''])), order=classes().map(c=>c.name);
-  let L=(dt?xmHistOf(dt):xmList()).filter(x=>!(x.ex&&x.ex.yn)).map(x=>Object.assign({},x,{cls:ro.get(x.n)||''})); if(kind==='r2') L=L.filter(x=>!x.ex.ok&&(!S.prKd||exKind(x)===S.prKd));
+  let L=(dt?xmHistOf(dt):(kind==='r1'?xmListM():xmList())).filter(x=>!(x.ex&&x.ex.yn)).map(x=>Object.assign({},x,{cls:ro.get(x.n)||''})); if(kind==='r2') L=L.filter(x=>!x.ex.ok&&(!S.prKd||exKind(x)===S.prKd));
   const names=order.filter(c=>L.some(x=>x.cls===c)); if(L.some(x=>!order.includes(x.cls))) names.push('');
   return names.map(c=>({c:c||'기타',L:L.filter(x=>c===''?!order.includes(x.cls):x.cls===c).sort((a,b)=>a.n.localeCompare(b.n,'ko'))}));
 }

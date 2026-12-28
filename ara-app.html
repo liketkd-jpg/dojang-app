@@ -1110,7 +1110,7 @@ function setLang(c){ if(!LANGS.includes(c)||!LANG_ALLOW) return; LANG=c; try{ lo
 const NAV0 = [['dash','대시보드'],['pay','수납'],['apply','각종 신청'],['promo','심사'],['add','빠른 입력'],['bulk','월 정산'],['people','인원'],['table','연간표'],['ledger','입력 내역'],['manual','사용 설명서'],['settings','설정']];
 const NAV_RCV=['rcv','영수증'];
 const NAV0D=NAV0.flatMap(n=>n[0]==='pay'?[n,['fin','재무']]:[n]);
-const NAV = MODE==='central'?[NAV0[0],['sup','용품'],...NAV0.filter(n=>n[0]!=='apply'&&n[0]!=='promo'&&n[0]!=='gk'&&n[0]!=='add'&&n[0]!=='settings'&&n[0]!=='dash').flatMap(n=>n[0]==='pay'?[n,['promo','승급 현황']]:[n]),['payroll','급여'],['settings','설정']]:[NAV0[0],['stu','원생'],['att','출석'],['ride','차량'],['board','전광판'],['plink','학부모'],['drvlg','기사님 로그인'],['sup','용품'],...NAV0D.map(n=>n[0]==='pay'?['pay','각종 신청 및 수납']:n).filter(n=>n[0]!=='settings'&&n[0]!=='add'&&n[0]!=='dash'&&n[0]!=='bulk'&&n[0]!=='ledger'),['pt','파트타임'],['settings','설정']];
+const NAV = MODE==='central'?[NAV0[0],['sup','용품'],...NAV0.filter(n=>n[0]!=='apply'&&n[0]!=='promo'&&n[0]!=='gk'&&n[0]!=='add'&&n[0]!=='settings'&&n[0]!=='dash').flatMap(n=>n[0]==='pay'?[n,['promo','승급 현황']]:[n]),['payroll','급여'],['settings','설정']]:[NAV0[0],['stu','원생'],['att','출석'],['ride','차량'],['board','전광판'],['plink','학부모'],['drvlg','기사님 로그인'],['sup','용품'],...NAV0D.map(n=>n[0]==='pay'?['pay','각종 신청 및 수납']:n).filter(n=>n[0]!=='settings'&&n[0]!=='add'&&n[0]!=='dash'&&n[0]!=='bulk'&&n[0]!=='ledger'),['pt','파트타임'],['settings','설정'],['rpt','결산 보고서']];
 const TAB_MAIN = MODE==='central'?['dash','sup','pay','bulk','people']:['dash','stu','att','ride','pay'];
 if(LOCK) DEF_CFG.dojangs=[LOCK];
 const BRAND_NAMES={d1:'아크리아점',d2:'에스파이브점',d3:'글로벌 프로지오점',d4:'아라점'};
@@ -1137,6 +1137,7 @@ const ICONS = {
   table:'<path d="M5 20V11M12 20V4M19 20v-7"/>',
   ledger:'<path d="M6 4h12v16H6zM9 9h6M9 13h6M9 17h3"/>',
   fin:'<path d="M4 7h16v12H4zM4 7l2-3h12l2 3M15 13h2"/>',
+  rpt:'<path d="M6 3h9l4 4v14H6z"/><path d="M14.5 3v4.5H19M9 12h7M9 15.5h7M9 19h4"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
   sup:'<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>',
   more:'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
@@ -1373,7 +1374,7 @@ function paintSync(){
 }
 
 /* ---------- 공통 화면 조각 ---------- */
-const navKey=()=>(S.view==='ev'||S.view==='all'||(MODE!=='central'&&(S.view==='bulk'||S.view==='rpt'||S.view==='add'||S.view==='rcv'||S.view==='ledger')))?'pay':((S.view==='gk'||S.view==='pe'||S.view==='re'||S.view==='bt')?'promo':S.view);
+const navKey=()=>(S.view==='ev'||S.view==='all'||(MODE!=='central'&&(S.view==='bulk'||S.view==='add'||S.view==='rcv'||S.view==='ledger')))?'pay':((S.view==='gk'||S.view==='pe'||S.view==='re'||S.view==='bt')?'promo':S.view);
 const payTabs=()=>{ const D=MODE!=='central'; const T=[['pay','월별 수납'],['ev','각종신청 수납'],...(D?[['all','원생별 통합 수납'],['bulk','월 정산'],['rpt','결산 보고서'],['add','빠른 입력'],['rcv','영수증 입력'],['ledger','입력 내역']]:[])]; return `<div class="paytabs${D?' many':''}" role="tablist" aria-label="수납 종류">${T.map(([k,l])=>`<button role="tab" data-act="go" data-v="${k}" aria-selected="${S.view===k}">${l}</button>`).join('')}</div>`; };
 /* ---------- 사용 권한 (원장님 번호 / 사범님 번호) ---------- */
 const STAFF_VIEWS=['stu','att','ride','board','plink','drvlg','sup'];
@@ -1451,6 +1452,7 @@ function paintTop(){
     pay:[`${m}월 수납`,'학생별 카드·계좌·현금 입금을 적으면 월 정산·대시보드에 자동 반영됩니다.'],
     add:['빠른 입력','날짜 · 도장 · 항목 · 금액만 넣으면 바로 반영됩니다.'],
     bulk:[`${m}월 정산`,'한 달 합계를 도장별로 한 번에 적는 표입니다.'],
+    rpt:[`${m}월 결산 보고서`,'수입·지출·인원·심사·미납을 한 장으로 모아 메모를 적고 제출·출력합니다.'],
     people:[`${m}월 인원`,'입관·복관·휴관·이관·퇴관을 적으면 총원이 계산됩니다.'],
     table:[`${Y}년 연간표`,`${S.filter==='all'?(S.cfg.dojangs.length>1?'4개 도장 전체':dname(S.cfg.dojangs[0].id)):dname(S.filter)} · 월별 수입·지출·인원`],
     ledger:['입력 내역','빠른 입력으로 넣은 개별 내역입니다.'],

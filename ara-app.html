@@ -1373,8 +1373,8 @@ function paintSync(){
 }
 
 /* ---------- 공통 화면 조각 ---------- */
-const navKey=()=>(S.view==='ev'||S.view==='all'||(MODE!=='central'&&(S.view==='bulk'||S.view==='add'||S.view==='rcv'||S.view==='ledger')))?'pay':((S.view==='gk'||S.view==='pe'||S.view==='re'||S.view==='bt')?'promo':S.view);
-const payTabs=()=>{ const D=MODE!=='central'; const T=[['pay','월별 수납'],['ev','각종신청 수납'],...(D?[['all','원생별 통합 수납'],['bulk','월 정산'],['add','빠른 입력'],['rcv','영수증 입력'],['ledger','입력 내역']]:[])]; return `<div class="paytabs${D?' many':''}" role="tablist" aria-label="수납 종류">${T.map(([k,l])=>`<button role="tab" data-act="go" data-v="${k}" aria-selected="${S.view===k}">${l}</button>`).join('')}</div>`; };
+const navKey=()=>(S.view==='ev'||S.view==='all'||(MODE!=='central'&&(S.view==='bulk'||S.view==='rpt'||S.view==='add'||S.view==='rcv'||S.view==='ledger')))?'pay':((S.view==='gk'||S.view==='pe'||S.view==='re'||S.view==='bt')?'promo':S.view);
+const payTabs=()=>{ const D=MODE!=='central'; const T=[['pay','월별 수납'],['ev','각종신청 수납'],...(D?[['all','원생별 통합 수납'],['bulk','월 정산'],['rpt','결산 보고서'],['add','빠른 입력'],['rcv','영수증 입력'],['ledger','입력 내역']]:[])]; return `<div class="paytabs${D?' many':''}" role="tablist" aria-label="수납 종류">${T.map(([k,l])=>`<button role="tab" data-act="go" data-v="${k}" aria-selected="${S.view===k}">${l}</button>`).join('')}</div>`; };
 /* ---------- 사용 권한 (원장님 번호 / 사범님 번호) ---------- */
 const STAFF_VIEWS=['stu','att','ride','board','plink','drvlg','sup'];
 const DRV_VIEWS=['ride','board'];
@@ -1474,7 +1474,7 @@ function paintTop(){
     gk:['심사 · 국기원 대상자','맨 위 급수(국기급·품 2급)가 된 국기원 대상자를 품별로 모아 보고, 심사가 끝나면 합격을 반영해 다음 품으로 올립니다.'],
     manual:['사용 설명서','모르는 부분은 여기서 찾아보세요. 검색하거나 항목을 눌러 펼칩니다.'],
     settings:['설정','도장 이름과 항목을 바꿀 수 있습니다.']}[v];
-  const useY=['dash','fin','pay','bulk','people','table','ledger','stu','sup','ev','apply','promo','pe','re','gk','bt'].includes(v), useM=['dash','fin','pay','bulk','people','stu','sup'].includes(v)||(MODE==='central'&&v==='promo'), useF=['dash','table'].includes(v)||(MODE==='central'&&(v==='sup'||v==='ev'||v==='promo'));
+  const useY=['dash','fin','pay','bulk','rpt','people','table','ledger','stu','sup','ev','apply','promo','pe','re','gk','bt'].includes(v), useM=['dash','fin','pay','bulk','rpt','people','stu','sup'].includes(v)||(MODE==='central'&&v==='promo'), useF=['dash','table'].includes(v)||(MODE==='central'&&(v==='sup'||v==='ev'||v==='promo'));
   let ctx='';
   if(useY) ctx+=`<select id="selYear" aria-label="연도">${yearOptions().map(y=>`<option value="${y}" ${y===Y?'selected':''}>${yL(y)}</option>`).join('')}</select>`;
   if(useM) ctx+=`<div class="stepper"><button data-act="mstep" data-v="-1" aria-label="이전 달" ${m<=1?'disabled':''}>◀</button><b class="num">${mL(m)}</b><button data-act="mstep" data-v="1" aria-label="다음 달" ${m>=12?'disabled':''}>▶</button></div>`;
@@ -1628,7 +1628,7 @@ function viewFin(){
   const inM=sumM(M.inc,ds,m), exM=sumM(M.ex,ds,m), inP=m>1?sumM(M.inc,ds,m-1):null, inC=cum(M.inc,ds,m), exC=cum(M.ex,ds,m), net=inC-exC;
   const mrow=(f)=>[...Array(12)].map((_,k)=>f(k+1)).join('');
   const tabs=`<div class="seg fin-seg" role="group" aria-label="재무 보기">${[['sum','요약'],['in','수입'],['ex','지출']].map(([k,l])=>`<button type="button" data-act="finTab" data-v="${k}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>`;
-  const links=`<section class="panel"><h2>바로가기</h2><div class="chips">${[['pay','수납'],['all','학생별 수납'],['bulk','월 정산'],['table','연간표'],['ledger','입력 내역'],['add','빠른 입력']].map(([v,l])=>`<button type="button" class="chip" data-act="go" data-v="${v}">${l}</button>`).join('')}</div></section>`;
+  const links=`<section class="panel"><h2>바로가기</h2><div class="chips">${[['pay','수납'],['all','학생별 수납'],['bulk','월 정산'],['rpt','결산 보고서'],['table','연간표'],['ledger','입력 내역'],['add','빠른 입력']].map(([v,l])=>`<button type="button" class="chip" data-act="go" data-v="${v}">${l}</button>`).join('')}</div></section>`;
   let body='';
   if(tab==='sum'){
     const trendRows=mrow(k=>{const a=sumM(M.inc,ds,k),b=sumM(M.ex,ds,k);return `<tr><td>${k}월</td><td class="num">${fmt(a)}</td><td class="num">${fmt(b)}</td><td class="num">${fmt(a-b)}</td></tr>`;});
@@ -5194,7 +5194,49 @@ function viewManual(){
 function manFilter(v){ S.manQ=v; const b=$('#manBody'); if(!b) return; const tmp=document.createElement('div'); tmp.innerHTML=viewManual(); b.innerHTML=tmp.querySelector('#manBody').innerHTML; }
 
 /* ---------- 렌더 ---------- */
-const VIEWS={fin:viewFin,bt:viewBt,re:viewRe,pe:viewXm,gk:viewGk,promo:(...a)=>MODE==='central'?viewPromoCentral():viewPromo(...a),manual:viewManual,apply:viewApply,ev:viewEv,all:viewPayAll,sup:viewSup,att:viewAtt,ride:viewRide,board:viewBoard,plink:viewPlink,drvlg:viewDrvlg,stu:viewStu,rcv:viewRcv,pt:viewPt,payroll:viewPayroll,dash:viewDash,pay:viewPay,add:viewAdd,bulk:viewBulk,people:viewPeople,table:viewTable,ledger:viewLedger,settings:viewSettings};
+/* ---------- 월말 결산 보고서: 월 정산·인원·심사 자료를 한 장으로 모아 메모를 적고 제출·출력합니다 ---------- */
+const RPT_CSS='.rp{max-width:760px;margin:0 auto;font-size:14px;line-height:1.55}.rp-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:2px solid currentColor;padding-bottom:8px;margin-bottom:14px}.rp-h b{font-size:20px}.rp h3{margin:18px 0 6px;font-size:15px}.rp-t{width:100%;border-collapse:collapse;margin:0 0 4px}.rp-t th,.rp-t td{border:1px solid rgba(128,128,128,.45);padding:6px 9px;text-align:left}.rp-t th{background:rgba(128,128,128,.14);font-weight:700}.rp-t td.n,.rp-t th.n{text-align:right;font-variant-numeric:tabular-nums}.rp-t tr.sum td{font-weight:700;background:rgba(128,128,128,.08)}.rp-sm{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.rp-sm div{border:1px solid rgba(128,128,128,.45);padding:8px 10px;border-radius:6px}.rp-sm small{display:block;opacity:.75}.rp-sm b{font-size:17px}.rp-memo{border:1px solid rgba(128,128,128,.45);border-radius:6px;padding:10px 12px;min-height:56px;white-space:pre-wrap}.rp-f{margin-top:14px;font-size:12px;opacity:.75;display:flex;justify-content:space-between;gap:10px}@media(max-width:560px){.rp-sm{grid-template-columns:repeat(2,1fr)}}';
+function rptEvents(d,Y,m){ const pre=Y+'-'+String(m).padStart(2,'0'), o={gukgi:{n:0,fee:0,paid:0,p:{1:0,2:0,3:0,4:0}},exam:{n:0,fee:0,paid:0}};
+  S.ev.forEach(e=>{ if(!e||e.d!==d||!o[e.k]||String(e.dt||'').slice(0,7)!==pre) return; (e.m||[]).forEach(x=>{ const f=evFee(e,x); o[e.k].n++; o[e.k].fee+=f; if(x.paid) o[e.k].paid+=(x.pa!=null&&x.pa!==''?+x.pa:f); if(e.k==='gukgi'&&o.gukgi.p[x.p]!=null) o.gukgi.p[x.p]++; }); });
+  return o; }
+function rptUnpaid(d,ym){ const out=[]; classes().forEach(c=>{ const p=S.pay.get(payId(ym,d,c.id)); if(p&&p.rows) p.rows.forEach((r,x)=>{ if(r.n&&!r.s&&rowSum(r,'i1')===0&&!out.some(z=>z.n===r.n)){ let fee=0; try{ fee=+expectedFee(d,ym,{k:c.id,kn:c.name,x,n:r.n})||0; }catch(e){} out.push({n:r.n,kn:c.name,fee}); } }); }); return out.sort((a,b)=>a.kn.localeCompare(b.kn,'ko')||a.n.localeCompare(b.n,'ko')); }
+function rptBody(d,Y,m,memo,at){
+  const M=getM(), ym=Y*100+m, now=new Date(), cur=now.getFullYear()*100+now.getMonth()+1;
+  const g=(i,k)=>((M.itm[i]&&M.itm[i][d])?M.itm[i][d][k]:0)||0, w=n=>Number(n||0).toLocaleString('ko-KR');
+  const inc=(M.inc[d]||[])[m]||0, exp=(M.ex[d]||[])[m]||0, pinc=m>1?((M.inc[d]||[])[m-1]||0):0, pexp=m>1?((M.ex[d]||[])[m-1]||0):0, net=inc-exp, pnet=pinc-pexp;
+  const dl=(a,b)=>m>1?(a-b===0?'변동 없음':(a-b>0?'▲ ':'▼ ')+w(Math.abs(a-b))):'';
+  const rows=t=>S.cfg.items.filter(i=>i.t===t).map(i=>({n:i.name,a:g(i.id,m),p:m>1?g(i.id,m-1):0})).filter(x=>x.a||x.p);
+  const tbl=(t,tot,ptot)=>{ const R=rows(t); return `<table class="rp-t"><thead><tr><th>항목</th><th class="n">${m}월</th><th class="n">${m>1?(m-1)+'월':'전월'}</th></tr></thead><tbody>${R.length?R.map(x=>`<tr><td>${esc(x.n)}</td><td class="n">${w(x.a)}</td><td class="n">${m>1?w(x.p):'-'}</td></tr>`).join(''):'<tr><td colspan="3">입력된 항목이 없습니다.</td></tr>'}<tr class="sum"><td>합계</td><td class="n">${w(tot)}</td><td class="n">${m>1?w(ptot):'-'}</td></tr></tbody></table>`; };
+  let o={n:0,rest:0,join:0,out:0,unpaid:0}, back=0; try{ o=opsStats(); back=(stMonthData(m).back||[]).length; }catch(e){}
+  const un=ym<=cur?rptUnpaid(d,ym):[], E=rptEvents(d,Y,m), G=E.gukgi, X=E.exam;
+  return `<div class="rp"><div class="rp-h"><b>${esc(dname(d))} 월말 결산 보고서</b><span>${Y}년 ${m}월</span></div>
+  <div class="rp-sm"><div><small>수입</small><b>${w(inc)}원</b><small>${dl(inc,pinc)}</small></div><div><small>지출</small><b>${w(exp)}원</b><small>${dl(exp,pexp)}</small></div><div><small>순수익</small><b>${net<0?'-':''}${w(Math.abs(net))}원</b><small>${dl(net,pnet)}</small></div><div><small>재원 인원</small><b>${w(o.n)}명</b><small>휴관 ${w(o.rest)}명 제외</small></div></div>
+  <h3>수입</h3>${tbl('in',inc,pinc)}<h3>지출</h3>${tbl('ex',exp,pexp)}
+  <h3>인원 현황</h3><table class="rp-t"><thead><tr><th>재원</th><th>입관</th><th>복관</th><th>휴관</th><th>퇴관</th><th>수련비 미납</th></tr></thead><tbody><tr><td>${w(o.n)}명</td><td>${w(o.join)}명</td><td>${w(back)}명</td><td>${w(o.rest)}명</td><td>${w(o.out)}명</td><td>${ym<=cur?w(o.unpaid)+'명':'-'}</td></tr></tbody></table>
+  <h3>심사</h3><table class="rp-t"><thead><tr><th>구분</th><th class="n">접수 인원</th><th class="n">접수비 합계</th><th class="n">입금 확인</th></tr></thead><tbody><tr><td>승급 심사</td><td class="n">${w(X.n)}명</td><td class="n">${w(X.fee)}원</td><td class="n">${w(X.paid)}원</td></tr><tr><td>국기원 심사 (1품 ${G.p[1]} · 2품 ${G.p[2]} · 3품 ${G.p[3]} · 4품 ${G.p[4]})</td><td class="n">${w(G.n)}명</td><td class="n">${w(G.fee)}원</td><td class="n">${w(G.paid)}원</td></tr></tbody></table>
+  <h3>수련비 미납자 ${un.length?'('+un.length+'명)':''}</h3>${un.length?`<table class="rp-t"><thead><tr><th>반</th><th>이름</th><th class="n">내야 할 수련비</th></tr></thead><tbody>${un.map(x=>`<tr><td>${esc(x.kn)}</td><td>${esc(x.n)}</td><td class="n">${x.fee?w(x.fee)+'원':'-'}</td></tr>`).join('')}<tr class="sum"><td colspan="2">합계</td><td class="n">${w(un.reduce((a,x)=>a+x.fee,0))}원</td></tr></tbody></table>`:`<p>${ym<=cur?'없음':'아직 확인할 수 없습니다.'}</p>`}
+  <h3>관장 메모</h3><div class="rp-memo">${memo?esc(memo):'(메모 없음)'}</div>
+  <div class="rp-f"><span>작성일 ${esc(todayStr())}</span><span>${at?'제출 '+esc((function(x){ const q=new Date(x); return isNaN(q.getTime())?'':q.getFullYear()+'-'+String(q.getMonth()+1).padStart(2,'0')+'-'+String(q.getDate()).padStart(2,'0')+' '+String(q.getHours()).padStart(2,'0')+':'+String(q.getMinutes()).padStart(2,'0'); })(at)):'아직 제출 전'}</span></div></div>`; }
+function rptSaved(ym){ const R=(S.cfg&&S.cfg.rpt)||{}; return R[ym]||null; }
+function viewRpt(){
+  if(MODE==='central') return `<section class="panel"><h2>월말 결산 보고서</h2><p class="note">각 도장 앱에서 제출한 결산을 이곳에서 모아 보는 화면은 도장을 새 방식으로 옮긴 뒤에 연결합니다.</p></section>`;
+  const d=sgDojang(), Y=S.year, m=S.month, ym=Y*100+m, sv=rptSaved(String(ym));
+  const memo=S.rptMemo!=null&&S.rptMemoYm===ym?S.rptMemo:(sv&&sv.memo)||'';
+  return `<style id="rptCss">${RPT_CSS}</style><section class="panel"><h2>월말 결산 보고서 <small class="badge">${sv&&sv.at?'제출됨':'작성 중'}</small></h2><p class="sec-sub">위쪽 연도·월 선택에 맞춰 월 정산, 인원, 심사 자료가 자동으로 채워집니다. 메모를 적고 제출한 뒤 인쇄(PDF 저장)해서 보고하세요.</p>
+    <label for="rptMemo" style="font-size:14px;display:block;margin:8px 0 4px">관장 메모</label><textarea id="rptMemo" class="inp" rows="4" style="width:100%;font-size:16px" placeholder="이번 달 특이사항, 다음 달 계획 등을 적어 주세요.">${esc(memo)}</textarea>
+    <div class="row-actions" style="margin-top:10px"><button type="button" class="btn save" data-act="rptSubmit">${sv&&sv.at?'다시 제출하기':'제출하기'}</button><button type="button" class="btn ghost" data-act="rptSave">메모만 저장</button><button type="button" class="btn ghost" data-act="rptPrint">인쇄 / PDF로 저장</button></div>
+    <p class="note">제출하면 그 시점의 숫자가 보고서에 기록됩니다. 숫자는 월 정산·수납·인원에서 자동으로 가져오므로, 틀린 곳은 그 화면에서 고친 뒤 다시 제출해 주세요.</p></section>
+    <section class="panel">${rptBody(d,Y,m,memo,sv&&sv.at)}</section>`; }
+function rptWrite(submit){
+  if(MODE==='central') return; const ym=S.year*100+S.month, key=String(ym), memo=(($('#rptMemo')||{}).value||'').trim();
+  S.cfg.rpt=S.cfg.rpt||{}; const old=S.cfg.rpt[key]||{}; S.cfg.rpt[key]={memo,at:submit?new Date().toISOString():(old.at||''),sm:submit?(function(){ const M=getM(), d=sgDojang(), m=S.month; return {inc:((M.inc[d]||[])[m]||0),ex:((M.ex[d]||[])[m]||0)}; })():(old.sm||null)};
+  S.rptMemo=memo; S.rptMemoYm=ym; saveCfg(); toast(submit?'결산 보고서를 제출했습니다.':'메모를 저장했습니다.'); render(); }
+function rptPrint(){
+  const d=sgDojang(), ym=S.year*100+S.month, sv=rptSaved(String(ym)), memo=(($('#rptMemo')||{}).value||(sv&&sv.memo)||'').trim();
+  const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>'+esc(dname(d))+' '+S.year+'년 '+S.month+'월 결산 보고서</title><style>'+RPT_CSS+'@page{size:A4;margin:14mm}body{margin:0;color:#111;background:#fff;font-family:"Malgun Gothic",system-ui,sans-serif}.rp-t th{background:#eee}</style></head><body>'+rptBody(d,S.year,S.month,memo,sv&&sv.at)+'</body></html>';
+  const f=document.createElement('iframe'); f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f); const w=f.contentWindow; w.document.open(); w.document.write(html); w.document.close();
+  setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){ toast('인쇄 창을 열지 못했습니다.',true); } setTimeout(()=>f.remove(),60000); },400); }
+const VIEWS={rpt:viewRpt,fin:viewFin,bt:viewBt,re:viewRe,pe:viewXm,gk:viewGk,promo:(...a)=>MODE==='central'?viewPromoCentral():viewPromo(...a),manual:viewManual,apply:viewApply,ev:viewEv,all:viewPayAll,sup:viewSup,att:viewAtt,ride:viewRide,board:viewBoard,plink:viewPlink,drvlg:viewDrvlg,stu:viewStu,rcv:viewRcv,pt:viewPt,payroll:viewPayroll,dash:viewDash,pay:viewPay,add:viewAdd,bulk:viewBulk,people:viewPeople,table:viewTable,ledger:viewLedger,settings:viewSettings};
 /* 뒤로·앞으로 가기: 화면을 떠날 때 입력 중이던 내용과 스크롤을 기억했다가, 뒤로/앞으로로 돌아오면 복원 */
 const PGS={}, LASTN={};
 const pgKey=()=>S.view+'|'+((S.sg&&S.sg.n)||'');
@@ -5218,7 +5260,7 @@ function render(){
   if(S.loaded&&pk&&pk!==nk){ PGS[pk]=pgSnap(); const q=pk.split('|'); LASTN[q[0]]=q[1]||null; }
   paintNav(); paintTop();
   const v=$('#view');
-  v.setAttribute('data-vw',S.view); v.innerHTML=S.loaded?(bkBanner()+(MODE!=='central'&&['bulk','add','rcv','ledger'].includes(S.view)?payTabs():'')+(MODE!=='central'&&S.view==='people'?peopleNote():'')+VIEWS[S.view]()):`<div class="loading">${tr("불러오는 중…")}</div>`;
+  v.setAttribute('data-vw',S.view); v.innerHTML=S.loaded?(bkBanner()+(MODE!=='central'&&['bulk','rpt','add','rcv','ledger'].includes(S.view)?payTabs():'')+(MODE!=='central'&&S.view==='people'?peopleNote():'')+VIEWS[S.view]()):`<div class="loading">${tr("불러오는 중…")}</div>`;
   if(!S.loaded) return;
   try{ const pt=v.querySelector('.paytabs.many'), sa=pt&&pt.querySelector('[aria-selected=true]'); if(sa) pt.scrollLeft=Math.max(0,sa.offsetLeft-(pt.clientWidth-sa.offsetWidth)/2); }catch(e){}
   if(pk!==nk){ S._pgk=nk; if(S._hist&&PGS[nk]) pgApply(PGS[nk]); }
@@ -5243,7 +5285,7 @@ function onData(){
   const ae=document.activeElement, typing=ae&&ae.matches&&ae.matches('input,select,textarea')&&$('#view').contains(ae);
   if(S.view==='add'){ const r=$('#recent'); if(r) r.innerHTML=recentHtml(); return; }
   if(S.view==='ledger'){ updateLedger(); return; }
-  if(typing&&MODE!=='central'&&['bulk','people','settings','pay','stu','ev','apply','promo','gk','pe','re','bt','att','ride'].includes(S.view)) return;
+  if(typing&&MODE!=='central'&&['bulk','rpt','people','settings','pay','stu','ev','apply','promo','gk','pe','re','bt','att','ride'].includes(S.view)) return;
   render();
 }
 
@@ -5738,6 +5780,9 @@ document.addEventListener('click',ev=>{
     case 'goto': if(b.dataset.month){S.month=+b.dataset.month;S.pickedMonth=true;} if(b.dataset.type) S.bulkType=b.dataset.type; go(b.dataset.view); break;
     case 'btype': S.bulkType=v; render(); break;
     case 'payd': S.payD=v; S.pq.x=null; render(); break;
+    case 'rptSubmit': rptWrite(true); break;
+    case 'rptSave': rptWrite(false); break;
+    case 'rptPrint': rptPrint(); break;
     case 'paymode': S.payQuick=v==='quick'; S.pq.x=null; render(); break;
     case 'stuGo': stuGo(v); break;
     case 'diagCam': runDiag(); break;

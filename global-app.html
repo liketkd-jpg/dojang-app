@@ -194,7 +194,7 @@ var smpShim={
     var b=imgs[0];
     var b64=await new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result).split(',')[1]||''); }; r.onerror=function(){ rej(smpErr('image_rejected')); }; r.readAsDataURL(b); });
     var r;
-    try{ r=await getClient().functions.invoke('receipt-ai',{body:{prompt:prompt,image:b64,mime:(b.type||'image/jpeg')}}); }catch(e){ throw smpErr('error'); }
+    try{ r=await getClient().functions.invoke('hyper-action',{body:{prompt:prompt,image:b64,mime:(b.type||'image/jpeg')}}); }catch(e){ throw smpErr('error'); }
     if(o.signal&&o.signal.aborted) throw smpErr('cancelled');
     if(r.error){ var code='error'; try{ var cx=r.error.context; if(cx&&cx.json){ var jj=await cx.json(); code=(jj&&jj.code)||code; } else if(cx&&cx.status===404) code='sampling_disabled'; }catch(e){} if(/not found|404/i.test(String(r.error.message||''))) code='sampling_disabled'; throw smpErr(code); }
     var t=String((r.data&&r.data.text)||'').replace(/```json|```/g,'').trim(); var i=t.indexOf('{'), k=t.lastIndexOf('}');

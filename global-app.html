@@ -3671,8 +3671,8 @@ function applyDeposit(r,learn){
   let ek=r.evKey; if(!ek&&r.cat!=='i1'){ const o=[]; S.ev.forEach((e,key)=>{ const c=e&&EV_CAT[e.k]; if(e&&e.d===d&&c&&c[0]===r.cat&&c[1]===r.f&&(e.m||[]).some(z=>z.n===st.n&&!z.paid)) o.push(key); }); if(o.length===1) ek=o[0]; }
   const ee=ek&&S.ev.get(ek), ec=ee&&EV_CAT[ee.k], em=ee&&(ee.m||[]).find(z=>z.n===st.n&&!z.paid);
   if(ee&&ec&&ec[0]===r.cat&&ec[1]===r.f&&em){ evWrite(ek,doc=>{ const t=doc.m.find(z=>z.n===st.n); if(!t) return; t.paid=true; t.dt=r.date||todayStr(); t.pa=r.amt; doc.bk=[...(doc.bk||[]),r.key]; }); }
-  else writePay(d,ym,k,doc=>{ const row=doc.rows[x]; row.p=row.p||{}; const p=row.p[r.cat]=row.p[r.cat]||{}; p[r.f]=(+p[r.f]||0)+r.amt; p.dt=r.date; });
-  S.bankDone.done=[...(S.bankDone.done||[]),r.key]; r.orig=r.orig||r.status; r.status='done'; r.why=(ee&&ec&&em?`${st.kn} ${st.n} · 신청 명단 납부로 반영했습니다.`:`${st.kn} ${st.n} · ${PCATS.find(c=>c[0]===r.cat)[1]}에 반영했습니다.`);
+  writePay(d,ym,k,doc=>{ const row=doc.rows[x]; row.p=row.p||{}; const p=row.p[r.cat]=row.p[r.cat]||{}; p[r.f]=(+p[r.f]||0)+r.amt; p.dt=r.date; });
+  S.bankDone.done=[...(S.bankDone.done||[]),r.key]; r.orig=r.orig||r.status; r.status='done'; r.why=(ee&&ec&&em?`${st.kn} ${st.n} · 신청 명단 납부와 개인별 납부리스트에 반영했습니다.`:`${st.kn} ${st.n} · ${PCATS.find(c=>c[0]===r.cat)[1]}에 반영했습니다.`);
   if(learn){ const base=r.sender.trim(); if(base&&base!==st.n){ let inf=S.stuInfo.find(z=>z.n===st.n); if(!inf){ inf={n:st.n,mom:'',dad:'',al:[],fee:0}; S.stuInfo.push(inf); } if(!inf.al.includes(base)){ inf.al.push(base); saveStuInfo(); } } }
   return true;
 }

@@ -55,6 +55,7 @@ main{max-width:1060px;margin:0 auto;padding:16px}
 #login button{width:100%;margin-top:16px;padding:11px;font-weight:700;background:linear-gradient(135deg,#f8e7b0,#e6c46a);color:#2b1a00;border:0;border-radius:10px;cursor:pointer}
 #msg{color:var(--bad);font-size:13px;margin-top:10px;min-height:20px}
 .tt{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}.tt th{color:var(--mute);font-weight:600;text-align:right;padding:5px 6px;border-bottom:1px solid var(--line)}.tt td{text-align:right;padding:6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.tt td:first-child,.tt th:first-child{text-align:left}
+.tw{overflow-x:auto}.tt tr.sum td{font-weight:800;color:var(--ink)}
 .hide{display:none!important}
 </style></head><body>
 <script>
@@ -118,7 +119,21 @@ function hqCalc(x,ym){
   x.tx.forEach(function(t){ if(!t||String(t.date||'').slice(0,7)!==pre) return; var a=+t.a||0; if(t.t==='ex') ex+=a; else if(t.t==='in') inc+=a; });
   return {act:act,rest:rest,out:out,unpaid:unpaid,pi1:pi1,pall:pall,ex:ex,inc:inc,has:ncls>0};
 }
-if(typeof module!=='undefined') module.exports={hqIndex,hqCalc,hqMonths,HQ_DOJ};
+
+function hqPrev(ym){ return ym%100>1?ym-1:(Math.floor(ym/100)-1)*100+12; }
+function hqNames(x,ym){ var y=Math.floor(ym/100), m=ym%100, set={}, any=false;
+  x.pay.forEach(function(p){ if(p.y!==y||p.m!==m||!p.rows||!p.rows.length) return; any=true; p.rows.forEach(function(r){ if(r&&r.n&&r.s!=='퇴관') set[r.n]=1; }); });
+  return any?set:null; }
+/* 입관·복관·휴관·퇴관: 도장 앱 원생 현황과 같은 방식 */
+function hqFlow(x,ym){
+  var pre=Math.floor(ym/100)+'-'+('0'+(ym%100)).slice(-2), o={join:{},back:{},rest:{},out:{}};
+  x.stu.forEach(function(r){ (r.sh||[]).forEach(function(h){ if(h&&h.dt&&String(h.dt).slice(0,7)===pre&&o[h.k]) o[h.k][r.n]=1; }); });
+  var cur=hqNames(x,ym), prev=hqNames(x,hqPrev(ym));
+  if(cur&&prev) Object.keys(cur).forEach(function(n){ if(!prev[n]&&!o.back[n]&&!o.join[n]) o.join[n]=1; });
+  var c=hqCalc(x,ym);
+  return {act:c.act,rest:c.rest,total:c.act+c.rest,join:Object.keys(o.join).length,back:Object.keys(o.back).length,out:Object.keys(o.out).length,outAll:c.out,has:c.has};
+}
+if(typeof module!=='undefined') module.exports={hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ};
 
 (function(){
 var SB_URL='https://wymlxstqeeygswyywakd.supabase.co', SB_KEY='sb_publishable_ricN_5WXc2Yerro03tbcbA_Or7FdQWE';
@@ -168,6 +183,16 @@ function paint(){
   h+='<div class="sec"><h3>달별 추이 (네 도장 합계)</h3><div class="trend">'+rows.map(function(r){ return '<div class="'+(r.m===ym?'on':'')+'"><span>'+r.act+'명</span><span class="bars"><i style="height:'+(r.act/mx*100)+'%;background:var(--in)"></i><i style="height:'+(r.pay/mp*100)+'%;background:var(--gold)"></i></span><span>'+(r.m%100)+'월</span></div>'; }).join('')+'</div><div class="legend"><span><i class="dot" style="background:var(--in)"></i>재원 인원</span><span><i class="dot" style="background:var(--gold)"></i>수련비 입금액</span></div></div>';
   var per=tr.map(function(m){ return HQ_DOJ.map(function(d){ var r=hqCalc(IDX[d[0]],m); return r.has?r.act:0; }); }), pm=Math.max.apply(null,[].concat.apply([],per).concat([1]));
   h+='<div class="sec"><h3>도장별 재원 인원 추이</h3><div class="trend">'+tr.map(function(m,k){ return '<div class="'+(m===ym?'on':'')+'"><span class="bars">'+per[k].map(function(v,i){ return '<i title="'+esc(HQ_DOJ[i][1])+' '+v+'명" style="height:'+(v/pm*100)+'%;background:'+COL[i]+'"></i>'; }).join('')+'</span><span>'+(m%100)+'월</span></div>'; }).join('')+'</div><table class="tt"><thead><tr><th></th>'+tr.map(function(m){return '<th>'+(m%100)+'월</th>';}).join('')+'</tr></thead><tbody>'+HQ_DOJ.map(function(d,i){ return '<tr><td><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</td>'+per.map(function(p){ return '<td>'+(p[i]?p[i]+'명':'-')+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>';
+  var F=HQ_DOJ.map(function(d){ return hqFlow(IDX[d[0]],ym); }), FT={act:0,join:0,back:0,rest:0,out:0,outAll:0,total:0};
+  F.forEach(function(f){ if(f.has) Object.keys(FT).forEach(function(k){FT[k]+=f[k];}); });
+  var tc=function(v,f){ return '<td>'+(f.has?v:'-')+'</td>'; };
+  h+='<div class="sec"><h3>'+(ym%100)+'월 원생 변동 (도장별)</h3><div class="tw"><table class="tt"><thead><tr><th></th><th>재원</th><th>입관</th><th>복관</th><th>휴관</th><th>퇴관</th><th>퇴관 누적</th><th>총원</th></tr></thead><tbody>'+
+   HQ_DOJ.map(function(d,i){ var f=F[i]; return '<tr><td><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</td>'+tc(f.act,f)+tc(f.join,f)+tc(f.back,f)+tc(f.rest,f)+tc(f.out,f)+tc(f.outAll,f)+tc(f.total,f)+'</tr>'; }).join('')+
+   '<tr class="sum"><td>합계</td><td>'+FT.act+'</td><td>'+FT.join+'</td><td>'+FT.back+'</td><td>'+FT.rest+'</td><td>'+FT.out+'</td><td>'+FT.outAll+'</td><td>'+FT.total+'</td></tr></tbody></table></div>'+
+   '<div class="legend"><span>입관·복관·퇴관은 그 달에 처리된 인원, 퇴관 누적은 지금까지 전체, 총원은 재원+휴관입니다.</span></div></div>';
+  var FM=tr.map(function(m){ var t={act:0,join:0,back:0,rest:0,out:0,total:0}; HQ_DOJ.forEach(function(d){ var f=hqFlow(IDX[d[0]],m); if(f.has) Object.keys(t).forEach(function(k){t[k]+=f[k];}); }); return {m:m,t:t}; });
+  h+='<div class="sec"><h3>달별 원생 변동 (네 도장 합계)</h3><div class="tw"><table class="tt"><thead><tr><th></th><th>재원</th><th>입관</th><th>복관</th><th>휴관</th><th>퇴관</th><th>총원</th></tr></thead><tbody>'+
+   FM.map(function(r){ return '<tr'+(r.m===ym?' class="sum"':'')+'><td>'+(r.m%100)+'월</td><td>'+r.t.act+'</td><td>'+r.t.join+'</td><td>'+r.t.back+'</td><td>'+r.t.rest+'</td><td>'+r.t.out+'</td><td>'+r.t.total+'</td></tr>'; }).join('')+'</tbody></table></div></div>';
   h+='<div class="grid">'+HQ_DOJ.map(function(d,i){ var r=R[i];
     return '<div class="card dc" style="--c:'+COL[i]+'"><h3><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</h3>'+(r.has?
       '<div class="big">'+r.act+'<small>명 재원</small></div><div class="chips"><span class="chip">휴관 '+r.rest+'명</span><span class="chip">퇴관 누적 '+r.out+'명</span><span class="chip'+(r.unpaid?' bad':'')+'">미입금 '+r.unpaid+'명</span></div>'+

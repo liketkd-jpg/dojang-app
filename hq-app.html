@@ -152,7 +152,7 @@ var HQ_ITEMS=[{id:'i1',name:'교육비',t:'in'},{id:'i2',name:'승급심사비',
 var HQ_MAN=[{id:'m1',name:'직원 급여',app:'e1'},{id:'m2',name:'급여세',app:'e16'},{id:'m3',name:'4대보험/건강보험료',app:'e2'},{id:'m4',name:'임대료',app:'e3'},{id:'m5',name:'상가관리비',app:'e4'},{id:'m6',name:'세무관리비',app:'e8'},{id:'m7',name:'차량 수리·유지비',app:'e11'},{id:'m8',name:'차량 할부',app:''},{id:'m9',name:'인터넷/전화',app:'e12'},{id:'m10',name:'정수기',app:'e13'},{id:'m11',name:'프린터 임대료',app:'e14'},{id:'m12',name:'기타세금',app:'e19'}];
 function hqMk(){ var a=[]; for(var i=0;i<13;i++) a.push(0); return a; }
 /* 한 도장·한 해: 수입(inc), 자동 지출(auto[id]), 본부 입력 지출(man[id]) — 도장 앱의 월 정산 계산과 같은 방식 */
-function hqAcct(x,Y,did,entries){
+function hqAcct(x,Y,did,entries,payroll){
   var items=(x.cfg&&x.cfg.items&&x.cfg.items.length)?x.cfg.items:HQ_ITEMS, type={}, name={};
   items.forEach(function(i){ type[i.id]=i.t; name[i.id]=i.name||i.k||i.id; });
   var skip={}; HQ_MAN.forEach(function(m){ if(m.app) skip[m.app]=1; });
@@ -168,10 +168,11 @@ function hqAcct(x,Y,did,entries){
   var ann={}; HQ_MAN.forEach(function(m){ ann[m.id]=0; });
   (entries||[]).forEach(function(e){ if(e.d!==did||e.y!==Y||!man[e.i]) return;
     if(e.m>0) man[e.i][e.m]+=+e.a||0; else { ann[e.i]+=(+e.a||0)/12; for(var m=1;m<=12;m++) man[e.i][m]+=(+e.a||0)/12; } });
+  var pay=(payroll&&payroll[did])||{}, fromPay=hqMk(); for(var pm=1;pm<=12;pm++){ var pv=pay[Y*100+pm]; if(pv>0){ man.m1[pm]=pv; fromPay[pm]=1; } }
   var exA=hqMk(), exM=hqMk();
   Object.keys(auto).forEach(function(i){ for(var m=1;m<=12;m++) exA[m]+=auto[i][m]; });
   Object.keys(man).forEach(function(i){ for(var m=1;m<=12;m++) exM[m]+=man[i][m]; });
-  return {inc:inc,inItems:inItems,auto:auto,man:man,ann:ann,exA:exA,exM:exM,name:name};
+  return {inc:inc,inItems:inItems,auto:auto,man:man,ann:ann,exA:exA,exM:exM,name:name,fromPay:fromPay};
 }
 
 /* 결산용 인원 변동: 월 정산에 직접 적은 값이 있으면 그 값, 없으면 수납 명단·이력으로 계산 */
@@ -180,6 +181,20 @@ function hqSettle(x,did,ym){
   var h=(doc&&doc.hc&&doc.hc[did])||{}, g=function(k){ return h[k]==null?null:+h[k]; }, f=hqFlow(x,ym);
   var pick=function(k,v){ var a=g(k); return a!=null?a:v; };
   return {has:f.has||doc!=null&&Object.keys(h).length>0,join:pick('in',f.join),back:pick('re',f.back),rest:pick('rest',f.restN),move:pick('move',0),out:pick('out',f.out),tot:g('tot')!=null?g('tot'):(f.has?f.total:null)};
+}
+
+/* 급여관리시스템 백업 → 도장별 월 급여 합계(과세+비과세 지급액). 이름·계좌 등은 읽기만 하고 저장하지 않음 */
+function hqDeptDoj(n){ n=String(n||''); if(/아라/.test(n)) return 'd4'; if(/글로벌/.test(n)) return 'd3'; if(/아크리아/.test(n)) return 'd1'; if(/S5|에스|s5/i.test(n)) return 'd2'; return ''; }
+function hqPayroll(j){
+  var db=(j&&j.db)||j||{}, E={}, out={d1:{},d2:{},d3:{},d4:{}}, skipped=0, n=0;
+  (db.employees||[]).forEach(function(e){ E[String(e.id)]=hqDeptDoj(e.dept); });
+  var P=db.payroll||{};
+  Object.keys(P).forEach(function(ym){ var key=ym.replace('-',''); if(!/^\d{6}$/.test(key)) return;
+    Object.keys(P[ym]||{}).forEach(function(id){ var r=P[ym][id]||{}, d=E[String(id)];
+      var sm=function(o){ var t=0; Object.keys(o||{}).forEach(function(k){ if(typeof o[k]==='number'&&isFinite(o[k])) t+=o[k]; }); return t; };
+      var v=sm(r.tax)+sm(r.nontax); if(!v) return;
+      if(!d){ skipped++; return; } out[d][key]=(out[d][key]||0)+v; n++; }); });
+  return {tot:out,skipped:skipped,rows:n};
 }
 if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ};
 
@@ -270,7 +285,7 @@ $('tabs').addEventListener('click',function(e){
 });
 
 var AMO=function(v){ return v?Math.round(v).toLocaleString('ko-KR'):'-'; };
-function acctOf(d){ return hqAcct(IDX[d],AY,d,ACCT.entries); }
+function acctOf(d){ return hqAcct(IDX[d],AY,d,ACCT.entries,(ACCT.payroll&&ACCT.payroll.tot)||null); }
 function addArr(a,b){ for(var i=1;i<=12;i++) a[i]+=b[i]; return a; }
 async function saveAcct(){
   var r=await c.from('docs').upsert({dojang:'hq',path:'acct/main',data:ACCT,updated_at:new Date().toISOString()},{onConflict:'dojang,path'});
@@ -307,11 +322,13 @@ function paintAcct(){
     var ann=0; R.forEach(function(r){ ann+=r.ann[mm.id]||0; });
     var t='<tr><td>'+esc(mm.name)+' <small class="tag in">직접</small></td><td>'+AMO(ann)+'</td>';
     for(var k=1;k<=12;k++){
-      if(one){ var cell=0; ACCT.entries.forEach(function(e){ if(e.d===AD&&e.i===mm.id&&e.y===AY&&e.m===k) cell+=+e.a||0; });
+      if(one&&mm.id==='m1'&&R[0].fromPay[k]) t+='<td title="급여관리시스템 값">'+AMO(man.m1[k])+' <small class="tag in">급여앱</small></td>';
+      else if(one){ var cell=0; ACCT.entries.forEach(function(e){ if(e.d===AD&&e.i===mm.id&&e.y===AY&&e.m===k) cell+=+e.a||0; });
         t+='<td><input class="cell" inputmode="numeric" data-i="'+mm.id+'" data-m="'+k+'" value="'+(cell||'')+'" placeholder="-"></td>'; }
       else t+='<td>'+AMO(man[mm.id][k])+'</td>'; }
     return t+'<td><b>'+AMO(sum(man[mm.id]))+'</b></td></tr>'; }).join('');
   h+='<div class="sec"><h3>지출 항목'+(one?'':' (전체 합계 — 입력은 도장을 골라서)')+'</h3>'+(one?'<p class="hint">칸에 금액을 적고 다른 곳을 누르면 저장됩니다. 비우면 지웁니다. 표시된 금액은 원 단위입니다.</p>':'')+'<div class="tw"><table class="tt ex"><thead>'+mhead+'</thead><tbody>'+rm+'<tr class="sub"><td colspan="15">도장 앱에서 자동으로 가져온 지출</td></tr>'+(ra?ra:'<tr><td colspan="15">자동 지출 자료가 없습니다.</td></tr>')+rowx('총 지출',tot,'sum')+'</tbody></table></div></div>';
+  h+='<div class="sec"><h3>급여관리시스템 연동</h3><p class="hint">급여 앱의 데이터 백업 파일을 올리면 도장별 월 급여 합계(과세+비과세 지급액)가 직원 급여 칸에 자동으로 들어갑니다. 이름과 계좌 같은 정보는 저장하지 않고 합계 숫자만 저장합니다. 값이 있는 달은 직접 입력한 급여 대신 이 값을 씁니다.</p><div class="frm"><input type="file" id="pyf" accept=".json,application/json"></div>'+(ACCT.payroll?'<div class="empty">마지막으로 불러온 날짜: '+esc(String(ACCT.payroll.at||'').slice(0,16).replace('T',' '))+' · 도장별 월 합계는 아래 직원 급여 줄에 표시됩니다.</div>':'<div class="empty">아직 불러온 급여 자료가 없습니다.</div>')+'</div>';
   if(one){
     var list=ACCT.entries.filter(function(e){ return e.d===AD&&e.y===AY&&e.m===0; });
     h+='<div class="sec"><h3>연간 지출 (12개월로 나눔)</h3><p class="hint">보험료처럼 한 해 치 금액을 한 번에 적으면 12로 나눠 매달 지출에 들어갑니다.</p>'+
@@ -332,6 +349,16 @@ $('acct').addEventListener('click',async function(e){
       ACCT.entries.push({id:Date.now().toString(36),d:AD,i:$('anI').value,y:AY,m:0,a:v}); await saveAcct(); paintAcct(); amsg('저장했습니다.'); }
     else if(t.getAttribute&&t.getAttribute('data-del')){ var id=t.getAttribute('data-del'); ACCT.entries=ACCT.entries.filter(function(x){ return x.id!==id; }); await saveAcct(); paintAcct(); amsg('삭제했습니다.'); }
   }catch(err){ ACCT.entries=bk; paintAcct(); amsg('저장하지 못했습니다. 인터넷 또는 저장 권한을 확인해 주세요.',true); }
+});
+$('acct').addEventListener('change',async function(e){
+  var t=e.target; if(!t||t.id!=='pyf'||!t.files||!t.files[0]) return;
+  try{ var txt=await new Promise(function(ok,no){ var fr=new FileReader(); fr.onload=function(){ok(fr.result);}; fr.onerror=no; fr.readAsText(t.files[0]); });
+    var j=JSON.parse(txt), P=hqPayroll(j), cnt=0; Object.keys(P.tot).forEach(function(d){ cnt+=Object.keys(P.tot[d]).length; });
+    if(!cnt){ amsg('이 파일에서 급여 자료를 찾지 못했습니다. 급여관리시스템의 데이터 백업 파일인지 확인해 주세요.',true); return; }
+    var bk=ACCT.payroll; ACCT.payroll={tot:P.tot,at:new Date().toISOString()};
+    try{ await saveAcct(); }catch(err){ ACCT.payroll=bk; throw err; }
+    paintAcct(); paintSettle(); amsg('급여 합계를 불러왔습니다. 관을 알 수 없어 제외한 급여 '+P.skipped+'건.'); }
+  catch(err){ amsg('급여 파일을 불러오지 못했습니다. 파일을 확인해 주세요.',true); }
 });
 $('acct').addEventListener('change',async function(e){
   var t=e.target; if(!t.classList||!t.classList.contains('cell')) return;

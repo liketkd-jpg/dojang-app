@@ -54,6 +54,7 @@ main{max-width:1060px;margin:0 auto;padding:16px}
 #login label{display:block;font-size:13px;margin:10px 0 4px;color:var(--ink2)}#login input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--plane);color:var(--ink)}
 #login button{width:100%;margin-top:16px;padding:11px;font-weight:700;background:linear-gradient(135deg,#f8e7b0,#e6c46a);color:#2b1a00;border:0;border-radius:10px;cursor:pointer}
 #msg{color:var(--bad);font-size:13px;margin-top:10px;min-height:20px}
+.tt{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}.tt th{color:var(--mute);font-weight:600;text-align:right;padding:5px 6px;border-bottom:1px solid var(--line)}.tt td{text-align:right;padding:6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.tt td:first-child,.tt th:first-child{text-align:left}
 .hide{display:none!important}
 </style></head><body>
 <script>
@@ -165,6 +166,8 @@ function paint(){
   var tr=MON.slice(-6), mx=1, rows=tr.map(function(m){ var a=HQ_DOJ.map(function(d){ return hqCalc(IDX[d[0]],m); }); var s1=0,s2=0; a.forEach(function(r){ s1+=r.act; s2+=r.pi1; }); mx=Math.max(mx,s1); return {m:m,act:s1,pay:s2}; });
   var mp=Math.max.apply(null,rows.map(function(r){return r.pay;}).concat([1]));
   h+='<div class="sec"><h3>달별 추이 (네 도장 합계)</h3><div class="trend">'+rows.map(function(r){ return '<div class="'+(r.m===ym?'on':'')+'"><span>'+r.act+'명</span><span class="bars"><i style="height:'+(r.act/mx*100)+'%;background:var(--in)"></i><i style="height:'+(r.pay/mp*100)+'%;background:var(--gold)"></i></span><span>'+(r.m%100)+'월</span></div>'; }).join('')+'</div><div class="legend"><span><i class="dot" style="background:var(--in)"></i>재원 인원</span><span><i class="dot" style="background:var(--gold)"></i>수련비 입금액</span></div></div>';
+  var per=tr.map(function(m){ return HQ_DOJ.map(function(d){ var r=hqCalc(IDX[d[0]],m); return r.has?r.act:0; }); }), pm=Math.max.apply(null,[].concat.apply([],per).concat([1]));
+  h+='<div class="sec"><h3>도장별 재원 인원 추이</h3><div class="trend">'+tr.map(function(m,k){ return '<div class="'+(m===ym?'on':'')+'"><span class="bars">'+per[k].map(function(v,i){ return '<i title="'+esc(HQ_DOJ[i][1])+' '+v+'명" style="height:'+(v/pm*100)+'%;background:'+COL[i]+'"></i>'; }).join('')+'</span><span>'+(m%100)+'월</span></div>'; }).join('')+'</div><table class="tt"><thead><tr><th></th>'+tr.map(function(m){return '<th>'+(m%100)+'월</th>';}).join('')+'</tr></thead><tbody>'+HQ_DOJ.map(function(d,i){ return '<tr><td><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</td>'+per.map(function(p){ return '<td>'+(p[i]?p[i]+'명':'-')+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>';
   h+='<div class="grid">'+HQ_DOJ.map(function(d,i){ var r=R[i];
     return '<div class="card dc" style="--c:'+COL[i]+'"><h3><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</h3>'+(r.has?
       '<div class="big">'+r.act+'<small>명 재원</small></div><div class="chips"><span class="chip">휴관 '+r.rest+'명</span><span class="chip">퇴관 누적 '+r.out+'명</span><span class="chip'+(r.unpaid?' bad':'')+'">미입금 '+r.unpaid+'명</span></div>'+

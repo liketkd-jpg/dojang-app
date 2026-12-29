@@ -5307,7 +5307,7 @@ function autoPick(){
   const ys=new Set(); S.months.forEach(d=>{if(d.y)ys.add(d.y);}); S.tx.forEach(t=>{if(t.date)ys.add(+String(t.date).slice(0,4));});
   if(!S.pickedYear&&ys.size&&!ys.has(S.year)) S.year=Math.max(...ys);
   S.rev++;
-  if(!S.pickedMonth){ const M=getM(); let last=0; for(let m=1;m<=12;m++) if(sumM(M.inc,M.ds,m)>0) last=m; S.month=last||(S.year===now.getFullYear()?now.getMonth()+1:1); }
+  if(!S.pickedMonth){ const M=getM(); let last=0; for(let m=1;m<=12;m++) if(sumM(M.inc,M.ds,m)>0) last=m; S.month=last||(S.year===now.getFullYear()?now.getMonth()+1:1); if(S.year===now.getFullYear()){ const cm=now.getMonth()+1, pre=String(S.year*100+cm)+'_'; let has=false; S.pay.forEach((p,k)=>{ if(!has&&String(k).startsWith(pre)&&p&&(p.rows||[]).some(r=>r&&r.n)) has=true; }); if(has&&cm>S.month) S.month=cm; } }
 }
 const NAVH=[];
 function navPush(){ const t=NAVH[NAVH.length-1]; const e={v:S.view,n:(S.sg&&S.sg.n)||null}; if(t&&t.v===e.v&&t.n===e.n) return; NAVH.push(e); if(NAVH.length>50) NAVH.shift(); }

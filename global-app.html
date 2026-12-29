@@ -1113,7 +1113,7 @@ const NAV0D=NAV0.flatMap(n=>n[0]==='pay'?[n,['fin','재무']]:[n]);
 const NAV = MODE==='central'?[NAV0[0],['sup','용품'],...NAV0.filter(n=>n[0]!=='apply'&&n[0]!=='promo'&&n[0]!=='gk'&&n[0]!=='add'&&n[0]!=='settings'&&n[0]!=='dash').flatMap(n=>n[0]==='pay'?[n,['promo','승급 현황']]:[n]),['payroll','급여'],['settings','설정']]:[NAV0[0],['stu','원생'],['att','출석'],['ride','차량'],['board','전광판'],['plink','학부모'],['drvlg','기사님 로그인'],['sup','용품'],...NAV0D.map(n=>n[0]==='pay'?['pay','각종 신청 및 수납']:n).filter(n=>n[0]!=='settings'&&n[0]!=='add'&&n[0]!=='dash'&&n[0]!=='bulk'&&n[0]!=='ledger'),['pt','파트타임'],['settings','설정'],['rpt','결산 보고서']];
 const TAB_MAIN = MODE==='central'?['dash','sup','pay','bulk','people']:['dash','stu','att','ride','pay'];
 if(LOCK) DEF_CFG.dojangs=[LOCK];
-const BRAND_NAMES={d1:'아크리아점',d2:'에스파이브점',d3:'글로벌 프로지오점',d4:'아라점'};
+const BRAND_NAMES={d1:'아크리아점',d2:'에스파이브점',d3:'글로벌점',d4:'아라점'};
 const ICONS = {
   gk:'<circle cx="12" cy="9" r="5"/><path d="M8.5 13.5 7 21l5-3 5 3-1.5-7.5"/>',
   promo:'<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',

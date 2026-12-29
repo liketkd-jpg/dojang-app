@@ -1548,12 +1548,12 @@ function stMonthData(m){
 }
 function dashStatus(){
   if(MODE==='central') return '';
-  const d=sgDojang(), m=S.month, ym=S.year*100+m, all=monthStudents(d,ym), rest=all.filter(a=>a.rest), out=S.stuInfo.filter(z=>z.stat==='out'), ev=stMonthData(m);
+  const d=sgDojang(), m=S.month, ym=S.year*100+m, all=monthStudents(d,ym), rest=all.filter(a=>a.rest).concat(restExtra(d,ym)), out=S.stuInfo.filter(z=>z.stat==='out'), ev=stMonthData(m);
   const nm=a=>a.length?`<span class="sm">${a.slice(0,5).map(esc).join(', ')}${a.length>5?` 외 ${a.length-5}명`:''}</span>`:'';
   const tile=(lab,n,sub,names,cls)=>`<button type="button" class="stt-tile ${cls||''}" data-act="stGo" aria-label="${lab} ${n}명, 현황 보기"><span class="l">${lab}</span><b class="num">${n}<small>명</small></b><span class="sub">${sub}</span>${nm(names)}</button>`;
   const lg=attLong();
   return `<section class="panel"><h2>${m}월 원생 현황</h2><p class="sec-sub">${esc(dname(d))} · 칸을 누르면 휴관·퇴관·복관 현황으로 이동합니다.</p>
-   <div class="stt-grid">${tile('재원',all.length-rest.length,'휴관 제외',[],'in')}${tile('입관',ev.join.length,m+'월 새로 들어옴',ev.join)}${tile('복관',ev.back.length,m+'월 다시 다님',ev.back)}${tile('휴관',rest.length,'현재 휴관 중'+(ev.rest.length?' · 이번 달 +'+ev.rest.length:''),rest.map(a=>a.n))}${tile('퇴관',ev.out.length,m+'월 그만둠 · 누적 '+out.length+'명',ev.out,'out')}</div>${lg.length?`<div class="row-actions"><button class="btn ghost sm" data-act="go" data-v="att">장기 결석 ${lg.length}명 확인 (${esc(lg.slice(0,3).map(z=>z.n).join(', '))}${lg.length>3?' 외':''})</button></div>`:''}</section>`;
+   <div class="stt-grid">${tile('재원',all.length-all.filter(a=>a.rest).length,'휴관 제외',[],'in')}${tile('입관',ev.join.length,m+'월 새로 들어옴',ev.join)}${tile('복관',ev.back.length,m+'월 다시 다님',ev.back)}${tile('휴관',rest.length,'현재 휴관 중'+(ev.rest.length?' · 이번 달 +'+ev.rest.length:''),rest.map(a=>a.n))}${tile('퇴관',ev.out.length,m+'월 그만둠 · 누적 '+out.length+'명',ev.out,'out')}</div>${lg.length?`<div class="row-actions"><button class="btn ghost sm" data-act="go" data-v="att">장기 결석 ${lg.length}명 확인 (${esc(lg.slice(0,3).map(z=>z.n).join(', '))}${lg.length>3?' 외':''})</button></div>`:''}</section>`;
 }
 /* ---------- 도장 메인: 운영 현황 (금액 없음) / 재무 폴더 ---------- */
 function opsStats(){
@@ -1568,7 +1568,7 @@ function opsStats(){
   const P=PRO(), act2=new Set(act.map(a=>a.n)), sel=Object.keys(P.sel||{}).filter(n=>P.sel[n]&&act2.has(n)).length;
   const xl=xmList(), xok=xl.filter(x=>x.ex.ok||x.ex.fin==='pass').length, xre=xl.filter(x=>!x.ex.ok&&x.ex.fin==='wait').length;
   let unpaid=0; if(ym<=curYm) classes().forEach(c=>{ const p=S.pay.get(payId(ym,d,c.id)); if(p&&p.rows) p.rows.forEach(r=>{ if(r.n&&!r.s&&rowSum(r,'i1')===0) unpaid++; }); });
-  return {rest:all.length-act.length,n:act.length,join:ev.join.length,out:ev.out.length,tp,ta,tu,any,rate:sn?Math.round(sp/sn*1000)/10:null,days:sd,sel,xok,xre,gk:gkCands().length,unpaid};
+  return {rest:all.length-act.length+restExtra(d,ym).length,n:act.length,join:ev.join.length,out:ev.out.length,tp,ta,tu,any,rate:sn?Math.round(sp/sn*1000)/10:null,days:sd,sel,xok,xre,gk:gkCands().length,unpaid};
 }
 function opsLists(){
   const d=sgDojang(), m=S.month, td=todayStr(), now=new Date(), act=activeNames();
@@ -2828,11 +2828,11 @@ function bdBoard(){
     ${L.length&&miss>0?`<p class="note">생일을 입력하지 않은 재원생 ${miss}명은 이 목록에 나오지 않습니다.</p>`:''}</section>`;
 }
 function stBoard(){
-  const d=sgDojang(), ym=S.year*100+S.month, all=monthStudents(d,ym), rest=all.filter(a=>a.rest), out=S.stuInfo.filter(z=>z.stat==='out'), back=S.stuInfo.filter(z=>stLast(z)&&stLast(z).k==='back').sort((a,b)=>stLast(b).dt.localeCompare(stLast(a).dt)), joined=S.stuInfo.filter(z=>stJoin(z)&&!out.includes(z)).sort((a,b)=>stJoin(b).dt.localeCompare(stJoin(a).dt));
+  const d=sgDojang(), ym=S.year*100+S.month, all=monthStudents(d,ym), rest=all.filter(a=>a.rest).concat(restExtra(d,ym)), out=S.stuInfo.filter(z=>z.stat==='out'), back=S.stuInfo.filter(z=>stLast(z)&&stLast(z).k==='back').sort((a,b)=>stLast(b).dt.localeCompare(stLast(a).dt)), joined=S.stuInfo.filter(z=>stJoin(z)&&!out.includes(z)).sort((a,b)=>stJoin(b).dt.localeCompare(stJoin(a).dt));
   const card=(n,sub,cls)=>{ const r=infoOf(n), pr=sub.split(' · '); return `<button type="button" class="att-card ${cls||''}" data-act="sgOpen" data-v="${esc(n)}">${avatar(n)}<b>${esc(n)}</b><span>${esc(r.belt||'급수 없음')}</span><small class="stc">${pr[0]||''}</small>${pr[1]?`<small class="stc">${pr.slice(1).join(' · ')}</small>`:''}</button>`; };
   const sec=(t,c,a,em)=>`<section class="panel"><h2>${t} <small class="badge">${a.length}명</small></h2>${a.length?`<div class="att-grid" style="margin-top:10px">${a.join('')}</div>`:`<p class="sec-sub">${em}</p>`}</section>`;
   const since=r=>{ const h=(r.sh||[]).slice().reverse().find(z=>z.k==='rest'||z.k==='out'||z.k==='back'); return h?esc(h.dt)+(h.m?' · '+esc(h.m):''):''; };
-  return `<section class="panel"><div class="stt"><div><b class="num">${all.length-rest.length}</b><span>재원</span></div><div><b class="num">${joined.length}</b><span>입관</span></div><div><b class="num">${rest.length}</b><span>휴관 중</span></div><div><b class="num">${out.length}</b><span>퇴관</span></div><div><b class="num">${back.length}</b><span>복관</span></div></div><p class="sec-sub" style="margin:8px 0 0">이름을 누르면 상태를 바꾸거나 이력을 볼 수 있습니다.</p></section>`
+  return `<section class="panel"><div class="stt"><div><b class="num">${all.length-all.filter(a=>a.rest).length}</b><span>재원</span></div><div><b class="num">${joined.length}</b><span>입관</span></div><div><b class="num">${rest.length}</b><span>휴관 중</span></div><div><b class="num">${out.length}</b><span>퇴관</span></div><div><b class="num">${back.length}</b><span>복관</span></div></div><p class="sec-sub" style="margin:8px 0 0">이름을 누르면 상태를 바꾸거나 이력을 볼 수 있습니다.</p></section>`
    +sec('입관 (최근 3개월)','',joined.map(r=>{ const h=stJoin(r); return card(r.n,'입관 '+esc(h.dt)+(h.m?' · '+esc(h.m):''),'p'); }),'최근 3개월 안에 입관 처리한 원생이 없습니다.')
    +sec('휴관 중',0,rest.map(a=>{ const r=infoOf(a.n); const h=(r.sh||[]).filter(z=>z.k==='rest').pop(); return card(a.n,esc(a.kn)+(h?' · '+esc(h.dt)+(h.m?' · '+esc(h.m):''):''),'l'); }),'휴관 중인 원생이 없습니다.')
    +sec('퇴관','',out.map(r=>{ const h=(r.sh||[]).filter(z=>z.k==='out').pop(); return card(r.n,(h?esc(h.dt)+(h.m?' · '+esc(h.m):''):'퇴관')); }),'퇴관한 원생이 없습니다.')
@@ -3233,7 +3233,7 @@ function isoDate(t){ const q=String(t); const m=q.match(/(\d{4})\s*[.\-\/년]\s*
 function bankKey(r){ return `${r.raw}|${r.amt}|${r.sender}`; }
 function infoOf(n){ return S.stuInfo.find(x=>x.n===n)||{n,mom:'',dad:'',al:[],fee:0,plan:''}; }
 function monthStudents(d,ym){ const o=[]; classes().forEach(c=>{ payRows(d,ym,c.id).rows.forEach((r,x)=>{ if(r.n&&r.s!=='퇴관') o.push({k:c.id,kn:c.name,x,n:r.n,rest:!!r.s}); }); }); return o; }
-function expectedFee(d,ym,st){ const inf=infoOf(st.n); const ef=effFee(inf); if(ef>0) return ef; let y=ym; for(let q=0;q<6;q++){ const p=S.pay.get(payId(y,d,st.k)); if(p){ const r=(p.rows||[]).find(z=>z.n===st.n); if(r){ const v=rowSum(r,'i1'); if(v>0) return v; } } y=prevYm(y); } return 0; }
+function restExtra(d,ym){ const nm=new Set(monthStudents(d,ym).map(a=>a.n)); return S.stuInfo.filter(r=>r&&r.n&&r.stat==='rest'&&!nm.has(r.n)).map(r=>{ const c=classes().find(z=>z.id===r.sk); return {k:r.sk||'',kn:c?c.name:'',x:-1,n:r.n,rest:true,extra:true}; }); } function expectedFee(d,ym,st){ const inf=infoOf(st.n); const ef=effFee(inf); if(ef>0) return ef; let y=ym; for(let q=0;q<6;q++){ const p=S.pay.get(payId(y,d,st.k)); if(p){ const r=(p.rows||[]).find(z=>z.n===st.n); if(r){ const v=rowSum(r,'i1'); if(v>0) return v; } } y=prevYm(y); } return 0; }
 const EV_CAT={exam:['i2','a'],gukgi:['i3','a'],supply:['i4','a'],season:['i5','a'],trip:['i6','a'],lecture:['i6','b'],contest:['i6','a'],ext:['i6','a']};
 function evOpenHits(d,name,amt){ const o=[]; S.ev.forEach((e,key)=>{ if(!e||!e.k||e.d!==d||!EV_CAT[e.k]) return; const m=(e.m||[]).find(x=>x.n===name&&!x.paid); if(m&&amt>0&&evFee(e,m)===amt) o.push({key,e,m}); }); return o; }
 function matchRow(d,r,all,batchHints){

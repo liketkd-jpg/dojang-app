@@ -212,7 +212,7 @@ async function isOwner(email){
 async function fetchAll(){
   var out=[], from=0, step=1000;
   for(;;){
-    var r=await c.from('docs').select('dojang,path,data,updated_at').in('dojang',['d1','d2','d3','d4','hq']).or('path.like.pay/*,path.like.tx/*,path.like.months/*,path.eq.meta/students,path.eq.config/main,path.eq.acct/main').order('dojang').order('path').range(from,from+step-1);
+    var r=await c.from('docs').select('dojang,path,data,updated_at').in('dojang',['d1','d2','d3','d4','hq']).or('path.like.pay/*,path.like.tx/*,path.like.months/*,path.eq.meta/students,path.eq.config/main,path.eq.acct/main,path.eq.payroll/main').order('dojang').order('path').range(from,from+step-1);
     if(r.error) throw r.error; out=out.concat(r.data||[]); if((r.data||[]).length<step) break; from+=step;
   }
   return out;
@@ -220,7 +220,7 @@ async function fetchAll(){
 async function load(){
   $('cards').innerHTML='<div class="empty">불러오는 중입니다…</div>';
   try{
-    var RAW=await fetchAll(); IDX=hqIndex(RAW); ACCT={v:1,entries:[]}; RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='acct/main'&&r.data&&Array.isArray(r.data.entries)) ACCT=r.data; }); MON=hqMonths(IDX);
+    var RAW=await fetchAll(); IDX=hqIndex(RAW); ACCT={v:1,entries:[]}; RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='acct/main'&&r.data&&Array.isArray(r.data.entries)) ACCT=r.data; }); RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='payroll/main'&&r.data&&Array.isArray(r.data.employees)){ var PP=hqPayroll(r.data); ACCT.payroll={tot:PP.tot,at:r.updated_at,live:true}; } }); MON=hqMonths(IDX);
     var now=new Date(), nm=now.getFullYear()*100+now.getMonth()+1, k=MON.length-1;
     while(k>0&&MON[k]>nm) k--; cur=Math.max(0,k); paint(); paintAcct(); paintSettle();
   }catch(e){ $('cards').innerHTML='<div class="empty warn">자료를 불러오지 못했습니다. 인터넷을 확인하고 새로고침을 눌러 주세요.</div>'; }
@@ -328,7 +328,7 @@ function paintAcct(){
       else t+='<td>'+AMO(man[mm.id][k])+'</td>'; }
     return t+'<td><b>'+AMO(sum(man[mm.id]))+'</b></td></tr>'; }).join('');
   h+='<div class="sec"><h3>지출 항목'+(one?'':' (전체 합계 — 입력은 도장을 골라서)')+'</h3>'+(one?'<p class="hint">칸에 금액을 적고 다른 곳을 누르면 저장됩니다. 비우면 지웁니다. 표시된 금액은 원 단위입니다.</p>':'')+'<div class="tw"><table class="tt ex"><thead>'+mhead+'</thead><tbody>'+rm+'<tr class="sub"><td colspan="15">도장 앱에서 자동으로 가져온 지출</td></tr>'+(ra?ra:'<tr><td colspan="15">자동 지출 자료가 없습니다.</td></tr>')+rowx('총 지출',tot,'sum')+'</tbody></table></div></div>';
-  h+='<div class="sec"><h3>급여관리시스템 연동</h3><p class="hint">급여 앱의 데이터 백업 파일을 올리면 도장별 월 급여 합계(과세+비과세 지급액)가 직원 급여 칸에 자동으로 들어갑니다. 이름과 계좌 같은 정보는 저장하지 않고 합계 숫자만 저장합니다. 값이 있는 달은 직접 입력한 급여 대신 이 값을 씁니다.</p><div class="frm"><input type="file" id="pyf" accept=".json,application/json"></div>'+(ACCT.payroll?'<div class="empty">마지막으로 불러온 날짜: '+esc(String(ACCT.payroll.at||'').slice(0,16).replace('T',' '))+' · 도장별 월 합계는 아래 직원 급여 줄에 표시됩니다.</div>':'<div class="empty">아직 불러온 급여 자료가 없습니다.</div>')+'</div>';
+  h+='<div class="sec"><h3>급여관리시스템 연동</h3><p class="hint">급여관리시스템 앱(payroll-app)에 저장된 급여가 자동으로 들어옵니다. 파일 올리기는 필요할 때만 쓰는 예비 방법입니다. 백업 파일을 올리면 도장별 월 급여 합계(과세+비과세 지급액)가 직원 급여 칸에 자동으로 들어갑니다. 이름과 계좌 같은 정보는 저장하지 않고 합계 숫자만 저장합니다. 값이 있는 달은 직접 입력한 급여 대신 이 값을 씁니다.</p><div class="frm"><input type="file" id="pyf" accept=".json,application/json"></div>'+(ACCT.payroll?'<div class="empty">'+(ACCT.payroll.live?'급여 앱에서 자동 연동 · 마지막 저장: ':'마지막으로 불러온 날짜: ')+'+esc(String(ACCT.payroll.at||'').slice(0,16).replace('T',' '))+' · 도장별 월 합계는 아래 직원 급여 줄에 표시됩니다.</div>':'<div class="empty">아직 불러온 급여 자료가 없습니다.</div>')+'</div>';
   if(one){
     var list=ACCT.entries.filter(function(e){ return e.d===AD&&e.y===AY&&e.m===0; });
     h+='<div class="sec"><h3>연간 지출 (12개월로 나눔)</h3><p class="hint">보험료처럼 한 해 치 금액을 한 번에 적으면 12로 나눠 매달 지출에 들어갑니다.</p>'+

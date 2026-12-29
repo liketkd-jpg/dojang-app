@@ -1404,8 +1404,8 @@ function lockShow(){
   o.querySelector('#lkRecGo').addEventListener('click',async()=>{ const c=o.querySelector('#lkRec').value.trim().toUpperCase(); if(!c){ say('복구 코드를 넣어 주세요.'); return; } let h; try{ h=await pinHash('R'+c.replace('-','')); }catch(e){ say('이 기기에서는 확인할 수 없습니다.'); return; } if(h===(S.cfg.pin||{}).r){ delete S.cfg.pin; saveCfg(); setRole(''); lockHide(); render(); toast('번호를 껐습니다. 설정에서 새 번호를 정해 주세요.'); } else say('복구 코드가 맞지 않습니다.'); });
   setTimeout(()=>{ try{ inp.focus(); }catch(e){} },50);
 }
-function pinGate(){ const on=S.loaded&&pinOn(); document.body.classList.toggle('staff',!!(on&&getRole()==='staff'));
-  if(!on){ lockHide(); return true; } if(!getRole()){ lockShow(); return false; } lockHide(); if(isStaff()&&!STAFF_VIEWS.includes(S.view)){ S.view='att'; S.more=false; } return true; }
+function inHq(){ try{ return window.parent!==window&&/\/hq-app\.html$/.test(window.parent.location.pathname); }catch(e){ return false; } } function pinGate(){ const on=S.loaded&&pinOn(); document.body.classList.toggle('staff',!!(on&&getRole()==='staff'));
+  if(!on){ lockHide(); return true; } if(!getRole()&&inHq()) setRole('owner'); if(!getRole()){ lockShow(); return false; } lockHide(); if(isStaff()&&!STAFF_VIEWS.includes(S.view)){ S.view='att'; S.more=false; } return true; }
 function staffScrub(){ if(!isStaff()) return; const v=document.getElementById('view'); if(!v) return;
   v.querySelectorAll('section.panel').forEach(p=>{ const h=p.querySelector('h2'); if(h&&/납부|수련비/.test(h.textContent)) p.remove(); });
   v.querySelectorAll('.field').forEach(f=>{ const l=f.querySelector('label,.lab'); if(l&&/수련비|납부일|입금자명/.test(l.textContent)) f.remove(); }); }

@@ -63,6 +63,10 @@ main{max-width:1060px;margin:0 auto;padding:16px}
 .tt th:first-child,.tt td:first-child{position:sticky;left:0;z-index:2;background:var(--card);box-shadow:1px 0 0 var(--line)}
 .tt tr.sub td:first-child{background:var(--hover)}.tt td:first-child{padding-right:12px;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 .tt thead th{position:sticky;top:0;z-index:1;background:var(--card)}.tt thead th:first-child{z-index:3}
+.dl{color:var(--mute);font-weight:500;font-size:12px;margin-left:6px;white-space:nowrap}
+.al{padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad) 10%,transparent);margin-bottom:8px;font-size:13.5px;color:var(--ink)}.al.ok{background:var(--hover);color:var(--ink2)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0d1424;color:#fff;padding:10px 16px;border-radius:10px;font-size:13.5px;z-index:50;max-width:92vw}.toast.bad{background:#a32121}
+.tt td.l,.tt th.l{text-align:left}
 .hide{display:none!important}
 </style></head><body>
 <script>
@@ -85,12 +89,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
  <button id="go">로그인</button><div id="msg" role="alert"></div>
 </div>
 <div id="app" class="hide">
- <header class="mbrand"><svg class="kk-mark" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#0d1424"/><path d="M14 10v24" stroke="#e7cf91" stroke-width="4.2" stroke-linecap="round"/><path d="M15 23.5L27.5 11" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/><path d="M18 24.5L30.5 34" stroke="#e7cf91" stroke-width="4.2" stroke-linecap="round"/></svg><div class="kk-word"><strong class="kk-dj">국가대표용인대태권도</strong><div class="kk-row"><em class="kk-branch">도장본부</em><b>KICKSTART<i>UP</i></b></div></div><span class="sp"></span><button class="hbtn" id="rf">새로고침</button><button class="hbtn" id="lo">로그아웃</button></header>
- <nav class="tabs" id="tabs"><button class="on" data-t="stat">통계</button><button data-t="acct">회계</button><button data-t="settle">결산</button><button data-t="d1" data-c style="--c:var(--dj0)">아크리아점</button><button data-t="d2" data-c style="--c:var(--dj1)">에스파이브점</button><button data-t="d3" data-c style="--c:var(--dj2)">글로벌점</button><button data-t="d4" data-c style="--c:var(--dj3)">아라점</button></nav>
+ <header class="mbrand"><svg class="kk-mark" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#0d1424"/><path d="M14 10v24" stroke="#e7cf91" stroke-width="4.2" stroke-linecap="round"/><path d="M15 23.5L27.5 11" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/><path d="M18 24.5L30.5 34" stroke="#e7cf91" stroke-width="4.2" stroke-linecap="round"/></svg><div class="kk-word"><strong class="kk-dj">국가대표용인대태권도</strong><div class="kk-row"><em class="kk-branch">도장본부</em><b>KICKSTART<i>UP</i></b></div></div><span class="sp"></span><button class="hbtn" id="bk">백업</button><button class="hbtn" id="rf">새로고침</button><button class="hbtn" id="lo">로그아웃</button></header>
+ <nav class="tabs" id="tabs"><button class="on" data-t="glance">한눈에</button><button data-t="stat">통계</button><button data-t="acct">회계</button><button data-t="settle">결산</button><button data-t="close">마감</button><button data-t="d1" data-c style="--c:var(--dj0)">아크리아점</button><button data-t="d2" data-c style="--c:var(--dj1)">에스파이브점</button><button data-t="d3" data-c style="--c:var(--dj2)">글로벌점</button><button data-t="d4" data-c style="--c:var(--dj3)">아라점</button></nav>
  <div id="frames" class="hide"></div>
  <main id="acctmain" class="hide"><div id="acct"></div></main>
  <main id="settlemain" class="hide"><div id="settle"></div></main>
- <main id="statmain">
+ <main id="glancemain"><div id="glance"></div></main>
+ <main id="closemain" class="hide"><div id="close"></div></main>
+ <main id="statmain" class="hide">
   <div class="note">네 도장의 수납 명단에서 읽어 온 숫자입니다. 이 통계 탭에서는 아무것도 고칠 수 없습니다. 도장 탭은 그 도장의 전체 앱이며, 거기서는 원장님과 같게 입력·수정할 수 있습니다. 입금액은 수납 명단에 적힌 금액이며, 월 정산·지출 항목은 아직 포함하지 않았습니다.</div>
   <div class="bar"><button class="mbtn" id="pv">◀ 이전 달</button><h2 id="mt"></h2><button class="mbtn" id="nx">다음 달 ▶</button></div>
   <div id="cards"></div>
@@ -196,12 +202,25 @@ function hqPayroll(j){
       if(!d){ skipped++; return; } out[d][key]=(out[d][key]||0)+v; n++; }); });
   return {tot:out,skipped:skipped,rows:n};
 }
-if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ};
+/* 한눈에·마감: 한 도장·한 달 요약 (재원·미납·수련비 입금·수입·지출) */
+function hqMonthSum(x,did,ym,entries,payroll){
+  var Y=Math.floor(ym/100), m=ym%100, c=hqCalc(x,ym), a=hqAcct(x,Y,did,entries,payroll);
+  var inc=a.inc[m]||0, ex=(a.exA[m]||0)+(a.exM[m]||0);
+  return {has:c.has,act:c.act,rest:c.rest,unpaid:c.unpaid,pi1:c.pi1,inc:Math.round(inc),ex:Math.round(ex),prof:Math.round(inc-ex)};
+}
+var HQ_SK=[['act','재원','명'],['rest','휴관','명'],['unpaid','미납','명'],['pi1','수련비 입금','원'],['inc','수입','원'],['ex','지출','원']];
+/* 마감 때 찍어 둔 값(snap)과 지금 값(now)이 다른 곳 */
+function hqSnapDiff(snap,now){
+  var out=[]; Object.keys(snap||{}).forEach(function(d){ var s=snap[d]||{}, n=now[d]||{};
+    HQ_SK.forEach(function(k){ var a=+s[k[0]]||0, b=+n[k[0]]||0; if(a!==b) out.push({d:d,k:k[0],label:k[1],unit:k[2],was:a,now:b}); }); });
+  return out;
+}
+if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ,hqMonthSum,hqSnapDiff};
 
 (function(){
 var SB_URL='https://wymlxstqeeygswyywakd.supabase.co', SB_KEY='sb_publishable_ricN_5WXc2Yerro03tbcbA_Or7FdQWE';
 var c=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-var $=function(i){return document.getElementById(i);}, IDX=null, MON=[], cur=0, ACCT={v:1,entries:[]}, AY=new Date().getFullYear(), AD='all';
+var $=function(i){return document.getElementById(i);}, IDX=null, MON=[], cur=0, ACCT={v:1,entries:[]}, AY=new Date().getFullYear(), AD='all', CL={v:1,months:{},log:[]}, LASTBK=null;
 var won=function(n){ return (n||0).toLocaleString('ko-KR')+'원'; };
 var esc=function(t){ return String(t).replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m];}); };
 function say(t){ $('msg').textContent=t||''; }
@@ -212,7 +231,7 @@ async function isOwner(email){
 async function fetchAll(){
   var out=[], from=0, step=1000;
   for(;;){
-    var r=await c.from('docs').select('dojang,path,data,updated_at').in('dojang',['d1','d2','d3','d4','hq']).or('path.like.pay/*,path.like.tx/*,path.like.months/*,path.eq.meta/students,path.eq.config/main,path.eq.acct/main,path.eq.payroll/main').order('dojang').order('path').range(from,from+step-1);
+    var r=await c.from('docs').select('dojang,path,data,updated_at').in('dojang',['d1','d2','d3','d4','hq']).or('path.like.pay/*,path.like.tx/*,path.like.months/*,path.eq.meta/students,path.eq.config/main,path.eq.acct/main,path.eq.payroll/main,path.eq.close/main,path.eq.meta/lastbackup').order('dojang').order('path').range(from,from+step-1);
     if(r.error) throw r.error; out=out.concat(r.data||[]); if((r.data||[]).length<step) break; from+=step;
   }
   return out;
@@ -220,10 +239,10 @@ async function fetchAll(){
 async function load(){
   $('cards').innerHTML='<div class="empty">불러오는 중입니다…</div>';
   try{
-    var RAW=await fetchAll(); IDX=hqIndex(RAW); ACCT={v:1,entries:[]}; RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='acct/main'&&r.data&&Array.isArray(r.data.entries)) ACCT=r.data; }); RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='payroll/main'&&r.data&&Array.isArray(r.data.employees)){ var PP=hqPayroll(r.data); ACCT.payroll={tot:PP.tot,at:r.updated_at,live:true}; } }); MON=hqMonths(IDX);
+    var RAW=await fetchAll(); IDX=hqIndex(RAW); ACCT={v:1,entries:[]}; RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='acct/main'&&r.data&&Array.isArray(r.data.entries)) ACCT=r.data; }); CL={v:1,months:{},log:[]}; LASTBK=null; RAW.forEach(function(r){ if(r.dojang!=='hq'||!r.data) return; if(r.path==='close/main'){ CL={v:1,months:r.data.months||{},log:r.data.log||[]}; } else if(r.path==='meta/lastbackup'){ LASTBK=r.data; } }); RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='payroll/main'&&r.data&&Array.isArray(r.data.employees)){ var PP=hqPayroll(r.data); ACCT.payroll={tot:PP.tot,at:r.updated_at,live:true}; } }); MON=hqMonths(IDX);
     var now=new Date(), nm=now.getFullYear()*100+now.getMonth()+1, k=MON.length-1;
-    while(k>0&&MON[k]>nm) k--; cur=Math.max(0,k); paint(); paintAcct(); paintSettle();
-  }catch(e){ $('cards').innerHTML='<div class="empty warn">자료를 불러오지 못했습니다. 인터넷을 확인하고 새로고침을 눌러 주세요.</div>'; }
+    while(k>0&&MON[k]>nm) k--; cur=Math.max(0,k); paint(); paintGlance(); paintAcct(); paintSettle(); paintClose();
+  }catch(e){ $('cards').innerHTML='<div class="empty warn">자료를 불러오지 못했습니다. 인터넷을 확인하고 새로고침을 눌러 주세요.</div>'; $('glance').innerHTML='<div class="empty warn">자료를 불러오지 못했습니다. 인터넷을 확인하고 새로고침을 눌러 주세요.</div>'; }
 }
 function ago(t){ if(!t) return '기록 없음'; var d=new Date(t); return isNaN(d)?'기록 없음':(d.getMonth()+1)+'월 '+d.getDate()+'일 '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 var COL=['var(--dj0)','var(--dj1)','var(--dj2)','var(--dj3)'];
@@ -272,13 +291,14 @@ $('go').onclick=async function(){
   if(r.error){ say('이메일 또는 비밀번호가 맞지 않습니다.'); return; } enter(r.data.user);
 };
 $('pw').addEventListener('keydown',function(e){ if(e.key==='Enter') $('go').click(); });
-$('pv').onclick=function(){ if(cur>0){cur--;paint();} }; $('nx').onclick=function(){ if(cur<MON.length-1){cur++;paint();} };
+$('pv').onclick=function(){ if(cur>0){cur--;paint();paintGlance();} }; $('nx').onclick=function(){ if(cur<MON.length-1){cur++;paint();paintGlance();} };
 var APPS={d1:'acria-app.html',d2:'espive-app.html',d3:'global-app.html',d4:'ara-app.html'};
 $('tabs').addEventListener('click',function(e){
   var b=e.target.closest('button'); if(!b) return; var t=b.getAttribute('data-t');
   Array.prototype.forEach.call($('tabs').children,function(x){ x.classList.toggle('on',x===b); });
-  var st=(t==='stat'), ac=(t==='acct'), se=(t==='settle'); $('statmain').classList.toggle('hide',!st); $('acctmain').classList.toggle('hide',!ac); $('settlemain').classList.toggle('hide',!se); $('frames').classList.toggle('hide',st||ac||se);
-  if(st||ac||se) return;
+  var MAINS={glance:'glancemain',stat:'statmain',acct:'acctmain',settle:'settlemain',close:'closemain'}, isMain=!!MAINS[t];
+  Object.keys(MAINS).forEach(function(k){ $(MAINS[k]).classList.toggle('hide',k!==t); }); $('frames').classList.toggle('hide',isMain);
+  if(isMain) return;
   var f=document.getElementById('fr_'+t);
   if(!f){ f=document.createElement('iframe'); f.id='fr_'+t; f.src=APPS[t]; f.title=b.textContent; $('frames').appendChild(f); }
   Array.prototype.forEach.call($('frames').children,function(x){ x.classList.toggle('on',x===f); });
@@ -404,6 +424,116 @@ $('settle').addEventListener('click',function(e){
   var ch=t.closest('[data-d]'); if(ch&&ch.parentNode.id==='sdc'){ SD=ch.getAttribute('data-d'); paintSettle(); return; }
   if(t.id==='sdl'){ var txt='\ufeff'+(window.__csv||[]).map(function(r){ return r.map(function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(','); }).join('\r\n');
     var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})); a.download='결산_'+AY+'_'+(SD==='all'?'전체':SD)+'.csv'; document.body.appendChild(a); a.click(); a.remove(); }
+});
+
+/* ---------- 한눈에 ---------- */
+function toast(t,bad){ var e=document.createElement('div'); e.className='toast'+(bad?' bad':''); e.textContent=t; document.body.appendChild(e); setTimeout(function(){ e.remove(); },bad?6000:3500); }
+function sumNow(ym){ var o={}; HQ_DOJ.forEach(function(d){ o[d[0]]=hqMonthSum(IDX[d[0]],d[0],ym,ACCT.entries,(ACCT.payroll&&ACCT.payroll.tot)||null); }); return o; }
+function mw(n){ n=Math.round((n||0)/10000); return (n<0?'−':'')+Math.abs(n).toLocaleString('ko-KR')+'만원'; }
+function fv(unit,v){ return unit==='원'?(v||0).toLocaleString('ko-KR')+'원':(v||0)+'명'; }
+function dtx(a,b,fmt,ok){ if(!ok) return ''; var d=a-b; if(!d) return '<small class="dl">전월과 같음</small>'; return '<small class="dl">'+(d>0?'▲ ':'▼ ')+fmt(Math.abs(d))+'</small>'; }
+function daysAgo(t){ if(!t) return null; var d=new Date(t); return isNaN(d)?null:Math.floor((Date.now()-d.getTime())/86400000); }
+function bkInfo(){ var n=LASTBK&&LASTBK.at?daysAgo(LASTBK.at):null; return n==null?{n:null,txt:'아직 백업한 적이 없습니다.'}:{n:n,txt:'마지막 백업: '+ago(LASTBK.at)+' ('+(n===0?'오늘':n+'일 전')+')'}; }
+function paintGlance(){
+  if(!IDX) return;
+  if(!MON.length){ $('glance').innerHTML='<div class="empty">표시할 수납 명단이 아직 없습니다.</div>'; return; }
+  var ym=MON[cur], pv=hqPrev(ym), N=sumNow(ym), P=sumNow(pv), T={act:0,rest:0,unpaid:0,inc:0,ex:0,prof:0}, TP={act:0,inc:0,ex:0,prof:0}, hasP=false;
+  HQ_DOJ.forEach(function(d){ var n=N[d[0]], p=P[d[0]]; if(n.has) Object.keys(T).forEach(function(k){ T[k]+=n[k]; }); if(p.has){ hasP=true; Object.keys(TP).forEach(function(k){ TP[k]+=p[k]; }); } });
+  var Y=Math.floor(ym/100), M=ym%100, al=[];
+  HQ_DOJ.forEach(function(d,i){ var n=N[d[0]], p=P[d[0]]; if(!n.has) return;
+    if(n.prof<0) al.push(esc(d[1])+': '+M+'월 이익이 마이너스입니다 ('+mw(n.prof)+').');
+    if(p.has&&p.act-n.act>=3) al.push(esc(d[1])+': 재원이 전월보다 '+(p.act-n.act)+'명 줄었습니다.');
+    var ds=daysAgo(IDX[d[0]].upd); if(ds!=null&&ds>=7) al.push(esc(d[1])+': 마지막 저장이 '+ds+'일 전입니다. 입력이 멈춘 것은 아닌지 확인해 보세요.'); });
+  if(T.unpaid>0) al.push('수련비 미납 '+T.unpaid+'명 — '+HQ_DOJ.filter(function(d){return N[d[0]].has&&N[d[0]].unpaid>0;}).map(function(d){ return esc(d[1])+' '+N[d[0]].unpaid+'명'; }).join(', ')+'.');
+  var chg=[]; Object.keys(CL.months).forEach(function(k){ if(hqSnapDiff(CL.months[k].snap,sumNow(+k)).length) chg.push((+k%100)+'월'); });
+  if(chg.length) al.push(chg.join(', ')+' 마감 뒤에 숫자가 바뀌었습니다. 마감 탭에서 내용을 확인해 주세요.');
+  var nowYM=new Date().getFullYear()*100+new Date().getMonth()+1, lastOpen=MON.filter(function(m){ return m<nowYM&&!CL.months[m]; }).pop();
+  if(lastOpen) al.push(Math.floor(lastOpen/100)+'년 '+(lastOpen%100)+'월이 아직 마감되지 않았습니다.');
+  var bk=bkInfo(); if(bk.n==null||bk.n>=30) al.push(bk.n==null?'전체 자료 백업을 한 번도 하지 않았습니다. 아래 단추로 내려받아 두세요.':'백업한 지 '+bk.n+'일이 지났습니다. 한 달에 한 번은 내려받아 두세요.');
+  var h='<div class="bar"><button class="mbtn" id="gpv"'+(cur<=0?' disabled':'')+'>◀ 이전 달</button><h2>'+Y+'년 '+M+'월 한눈에</h2><button class="mbtn" id="gnx"'+(cur>=MON.length-1?' disabled':'')+'>다음 달 ▶</button></div>';
+  h+='<div class="kpis">'+
+   '<div class="kpi"><span>재원</span><b>'+T.act+'<small>명</small></b>'+dtx(T.act,TP.act,function(v){return v+'명';},hasP)+'</div>'+
+   '<div class="kpi"><span>수입</span><b>'+Math.round(T.inc/10000).toLocaleString('ko-KR')+'<small>만원</small></b>'+dtx(T.inc,TP.inc,mw,hasP)+'</div>'+
+   '<div class="kpi"><span>지출</span><b>'+Math.round(T.ex/10000).toLocaleString('ko-KR')+'<small>만원</small></b>'+dtx(T.ex,TP.ex,mw,hasP)+'</div>'+
+   '<div class="kpi'+(T.prof<0?' warn':'')+'"><span>이익</span><b>'+(T.prof<0?'−':'')+Math.abs(Math.round(T.prof/10000)).toLocaleString('ko-KR')+'<small>만원</small></b>'+dtx(T.prof,TP.prof,mw,hasP)+'</div>'+
+   '<div class="kpi'+(T.unpaid?' warn':'')+'"><span>수련비 미납</span><b>'+T.unpaid+'<small>명</small></b></div></div>';
+  h+='<div class="sec"><h3>알림</h3>'+(al.length?al.map(function(a){ return '<div class="al">'+a+'</div>'; }).join(''):'<div class="al ok">지금 확인이 필요한 항목이 없습니다.</div>')+'</div>';
+  var rows=HQ_DOJ.map(function(d,i){ var n=N[d[0]], p=P[d[0]]; if(!n.has) return '<tr><td class="l"><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</td><td colspan="7">이 달 수납 명단이 없습니다.</td></tr>';
+    var rate=n.inc>0?Math.round(n.prof/n.inc*100)+'%':'-', dd=p.has?n.act-p.act:null;
+    return '<tr><td class="l"><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</td><td>'+n.act+(dd==null||dd===0?'':'<small class="dl">'+(dd>0?'▲':'▼')+Math.abs(dd)+'</small>')+'</td><td>'+AMO(n.inc)+'</td><td>'+AMO(n.ex)+'</td><td'+(n.prof<0?' class="warn"':'')+'>'+(n.prof<0?'−':'')+AMO(Math.abs(n.prof))+'</td><td>'+rate+'</td><td'+(n.unpaid?' class="warn"':'')+'>'+n.unpaid+'</td><td>'+ago(IDX[d[0]].upd)+'</td></tr>'; }).join('');
+  var trate=T.inc>0?Math.round(T.prof/T.inc*100)+'%':'-';
+  h+='<div class="sec"><h3>도장별 요약 (원)</h3><div class="tw"><table class="tt"><thead><tr><th class="l"></th><th>재원</th><th>수입</th><th>지출</th><th>이익</th><th>이익률</th><th>미납(명)</th><th>마지막 저장</th></tr></thead><tbody>'+rows+
+   '<tr class="sum"><td class="l">합계</td><td>'+T.act+'</td><td>'+AMO(T.inc)+'</td><td>'+AMO(T.ex)+'</td><td>'+(T.prof<0?'−':'')+AMO(Math.abs(T.prof))+'</td><td>'+trate+'</td><td>'+T.unpaid+'</td><td></td></tr></tbody></table></div>'+
+   '<p class="hint" style="margin-top:10px">수입·지출은 회계 탭과 같은 기준입니다. 직접 입력하는 급여·임대료 등이 아직 안 들어간 달은 이익이 크게 보일 수 있습니다.</p></div>';
+  h+='<div class="sec"><h3>자료 백업</h3><p class="hint">'+bk.txt+' 파일에는 원생·직원 개인정보가 들어 있으니 본인 컴퓨터에만 보관해 주세요.</p><button class="mbtn" id="gbk">전체 자료 내려받기</button></div>';
+  $('glance').innerHTML=h;
+}
+$('glance').addEventListener('click',function(e){
+  var t=e.target; if(!t||!t.id) return;
+  if(t.id==='gpv'&&cur>0){ cur--; paint(); paintGlance(); } else if(t.id==='gnx'&&cur<MON.length-1){ cur++; paint(); paintGlance(); } else if(t.id==='gbk') doBackup();
+});
+
+/* ---------- 백업 ---------- */
+var BK_BUSY=false;
+async function doBackup(){
+  if(BK_BUSY) return; BK_BUSY=true; toast('전체 자료를 모으는 중입니다. 잠시만 기다려 주세요.');
+  try{
+    var out=[], from=0, step=500;
+    for(;;){
+      var r=await c.from('docs').select('dojang,path,data,updated_at').in('dojang',['d1','d2','d3','d4','hq']).not('path','like','photo/*').not('path','like','bak/*').not('path','like','payroll/bak-*').order('dojang').order('path').range(from,from+step-1);
+      if(r.error) throw r.error; out=out.concat(r.data||[]); if((r.data||[]).length<step) break; from+=step;
+    }
+    var now=new Date(), ymd=now.getFullYear()+('0'+(now.getMonth()+1)).slice(-2)+('0'+now.getDate()).slice(-2);
+    var txt=JSON.stringify({app:'kickstart-dojang-backup',v:1,at:now.toISOString(),count:out.length,rows:out});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'})); a.download='도장자료백업_'+ymd+'.json'; document.body.appendChild(a); a.click(); a.remove();
+    LASTBK={at:now.toISOString(),count:out.length,kb:Math.round(txt.length/1024)};
+    var w=await c.from('docs').upsert({dojang:'hq',path:'meta/lastbackup',data:LASTBK,updated_at:now.toISOString()},{onConflict:'dojang,path'});
+    paintGlance(); toast('백업 파일을 내려받았습니다 (자료 '+out.length+'건). 다운로드 폴더를 확인해 주세요.'+(w.error?' 다만 백업 기록은 저장하지 못했습니다.':''),!!w.error);
+  }catch(err){ toast('백업하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.',true); }
+  BK_BUSY=false;
+}
+$('bk').onclick=doBackup;
+
+/* ---------- 월 마감 · 수정 기록 ---------- */
+async function saveClose(){
+  var r=await c.from('docs').upsert({dojang:'hq',path:'close/main',data:CL,updated_at:new Date().toISOString()},{onConflict:'dojang,path'});
+  if(r.error) throw r.error;
+}
+function ymLabel(ym){ return Math.floor(ym/100)+'년 '+(ym%100)+'월'; }
+function diffTxt(df){ return df.slice(0,8).map(function(x){ var nm=HQ_DOJ.filter(function(d){return d[0]===x.d;})[0]; return (nm?nm[1]:x.d)+' '+x.label+' '+fv(x.unit,x.was)+'→'+fv(x.unit,x.now); }).join(', ')+(df.length>8?' 외 '+(df.length-8)+'건':''); }
+function paintClose(){
+  if(!IDX) return;
+  var h='<div class="note">월 마감은 그 달의 숫자(재원·미납·수련비 입금·수입·지출)를 그 시점에 기록해 두는 것입니다. 마감 뒤에 도장 앱에서 숫자가 바뀌면 바로 「마감 뒤 변경」으로 표시되고 아래 기록에 남습니다. 도장 앱의 입력 자체를 막지는 않습니다.</div>';
+  var list=MON.slice().reverse().slice(0,12);
+  if(!list.length) h+='<div class="empty">마감할 달이 아직 없습니다.</div>';
+  list.forEach(function(ym){
+    var cl=CL.months[ym], N=sumNow(ym), df=cl?hqSnapDiff(cl.snap,N):[], any=HQ_DOJ.some(function(d){ return N[d[0]].has; });
+    h+='<div class="sec"><h3>'+ymLabel(ym)+' <span class="chip'+(df.length?' bad':'')+'" style="margin-left:10px">'+(cl?(df.length?'마감 뒤 변경 있음':'마감됨 · '+ago(cl.at)):'열려 있음')+'</span></h3>';
+    if(df.length) h+='<div class="tw" style="max-height:none"><table class="tt"><thead><tr><th class="l">도장</th><th class="l">항목</th><th>마감 때</th><th>지금</th></tr></thead><tbody>'+df.map(function(x){ var nm=HQ_DOJ.filter(function(d){return d[0]===x.d;})[0]; return '<tr><td class="l">'+esc(nm?nm[1]:x.d)+'</td><td class="l">'+esc(x.label)+'</td><td>'+fv(x.unit,x.was)+'</td><td><b>'+fv(x.unit,x.now)+'</b></td></tr>'; }).join('')+'</tbody></table></div><p class="hint" style="margin-top:8px">바뀐 내용이 맞다면 「변경 반영해 다시 마감」을 눌러 주세요. 기록에 남습니다.</p>';
+    h+='<div class="frm" style="margin:10px 0 0">';
+    if(!cl) h+=any?'<button class="mbtn" data-cl="'+ym+'">'+(ym%100)+'월 마감하기</button>':'<span class="empty">자료가 없어 마감할 수 없습니다.</span>';
+    else{ if(df.length) h+='<button class="mbtn" data-re="'+ym+'">변경 반영해 다시 마감</button>'; h+='<button class="mbtn" data-un="'+ym+'">마감 해제</button>'; }
+    h+='</div></div>';
+  });
+  var lg=(CL.log||[]).slice().reverse().slice(0,40);
+  h+='<div class="sec"><h3>수정 기록</h3>'+(lg.length?'<div class="tw" style="max-height:none"><table class="tt"><thead><tr><th class="l">언제</th><th class="l">달</th><th class="l">내용</th></tr></thead><tbody>'+lg.map(function(g){ return '<tr><td class="l">'+ago(g.at)+'</td><td class="l">'+ymLabel(g.ym)+'</td><td class="l" style="white-space:normal">'+esc(g.k)+(g.df&&g.df.length?' — '+esc(diffTxt(g.df)):'')+'</td></tr>'; }).join('')+'</tbody></table></div>':'<div class="empty">아직 기록이 없습니다.</div>')+'</div>';
+  h+='<div class="note">기록에는 「언제」와 「무엇이 바뀌었는지」가 남습니다. 도장 앱에서 누가 입력했는지는 지금 구조에서는 알 수 없고, 어느 도장에서 바뀌었는지는 표시됩니다.</div>';
+  $('close').innerHTML=h;
+}
+$('close').addEventListener('click',async function(e){
+  var b=e.target.closest&&e.target.closest('button'); if(!b) return;
+  var cl=b.getAttribute('data-cl'), re=b.getAttribute('data-re'), un=b.getAttribute('data-un'), ym=+(cl||re||un); if(!ym) return;
+  var bk=JSON.stringify(CL), now=new Date().toISOString();
+  try{
+    if(cl){ if(!confirm(ymLabel(ym)+'을 마감합니다. 지금 숫자가 기록됩니다. 진행할까요?')) return;
+      CL.months[ym]={at:now,snap:sumNow(ym)}; (CL.log=CL.log||[]).push({at:now,ym:ym,k:'마감'}); }
+    else if(re){ var df=hqSnapDiff(CL.months[ym].snap,sumNow(ym)); if(!confirm(ymLabel(ym)+'의 바뀐 숫자를 반영해 다시 마감합니다. 변경 내용이 기록에 남습니다. 진행할까요?')) return;
+      CL.months[ym]={at:now,snap:sumNow(ym)}; CL.log.push({at:now,ym:ym,k:'변경 반영해 다시 마감',df:df.slice(0,20)}); }
+    else if(un){ if(!confirm(ymLabel(ym)+' 마감을 해제합니다. 기록에 남습니다. 진행할까요?')) return;
+      delete CL.months[ym]; CL.log.push({at:now,ym:ym,k:'마감 해제'}); }
+    if(CL.log.length>300) CL.log=CL.log.slice(-300);
+    await saveClose(); paintClose(); paintGlance(); toast('저장했습니다.');
+  }catch(err){ CL=JSON.parse(bk); paintClose(); toast('저장하지 못했습니다. 인터넷 또는 저장 권한을 확인해 주세요.',true); }
 });
 $('rf').onclick=load;
 $('lo').onclick=async function(){ await c.auth.signOut(); $('frames').innerHTML=''; $('app').classList.add('hide'); $('login').classList.remove('hide'); };

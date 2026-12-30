@@ -206,8 +206,8 @@ var won=function(n){ return (n||0).toLocaleString('ko-KR')+'원'; };
 var esc=function(t){ return String(t).replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m];}); };
 function say(t){ $('msg').textContent=t||''; }
 async function isOwner(email){
-  var r=await c.from('staff').select('email,role').eq('email',email).maybeSingle();
-  return !r.error&&r.data&&r.data.role==='owner';
+  var r=await c.from('staff').select('*').eq('email',email).maybeSingle();
+  return !r.error&&r.data&&r.data.role==='owner'&&!r.data.dojang;
 }
 async function fetchAll(){
   var out=[], from=0, step=1000;

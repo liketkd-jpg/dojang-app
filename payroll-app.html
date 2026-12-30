@@ -3074,8 +3074,8 @@ var started=false;
 async function enter(user){
   if(started) return;
   say('확인하는 중입니다…');
-  var s=await c.from('staff').select('email,role').eq('email',user.email).maybeSingle();
-  if(s.error||!s.data||s.data.role!=='owner'){ await c.auth.signOut(); say('대표(owner) 계정만 열 수 있습니다.'); return; }
+  var s=await c.from('staff').select('*').eq('email',user.email).maybeSingle();
+  if(s.error||!s.data||s.data.role!=='owner'||s.data.dojang){ await c.auth.signOut(); say('대표(owner) 계정만 열 수 있습니다.'); return; }
   var r=await c.from('docs').select('data').eq('dojang','hq').eq('path','payroll/main').maybeSingle();
   if(r.error){ say('저장된 데이터를 불러오지 못했습니다. 잠시 뒤 새로고침해 주세요. (데이터 보호를 위해 열지 않습니다)'); return; }
   if(r.data&&r.data.data&&Array.isArray(r.data.data.employees)){ window.__PAYDB=r.data.data; window.PAYLOADED=true; }

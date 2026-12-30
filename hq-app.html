@@ -208,6 +208,10 @@ function hqMonthSum(x,did,ym,entries,payroll){
   var inc=a.inc[m]||0, ex=(a.exA[m]||0)+(a.exM[m]||0);
   return {has:c.has,act:c.act,rest:c.rest,unpaid:c.unpaid,pi1:c.pi1,inc:Math.round(inc),ex:Math.round(ex),prof:Math.round(inc-ex)};
 }
+/* 그 달 재원 중인데 수련비(i1) 입금이 없는 학생 이름 */
+function hqUnpaid(x,ym){ var y=Math.floor(ym/100), m=ym%100, o={};
+  x.pay.forEach(function(p){ if(p.y!==y||p.m!==m) return; (p.rows||[]).forEach(function(r){ if(!r||!r.n||r.s) return; if(!hqRowSum(r,'i1')) o[r.n]=1; }); });
+  return Object.keys(o); }
 var HQ_SK=[['act','재원','명'],['rest','휴관','명'],['unpaid','미납','명'],['pi1','수련비 입금','원'],['inc','수입','원'],['ex','지출','원']];
 /* 마감 때 찍어 둔 값(snap)과 지금 값(now)이 다른 곳 */
 function hqSnapDiff(snap,now){
@@ -215,7 +219,7 @@ function hqSnapDiff(snap,now){
     HQ_SK.forEach(function(k){ var a=+s[k[0]]||0, b=+n[k[0]]||0; if(a!==b) out.push({d:d,k:k[0],label:k[1],unit:k[2],was:a,now:b}); }); });
   return out;
 }
-if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ,hqMonthSum,hqSnapDiff};
+if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ,hqMonthSum,hqSnapDiff,hqUnpaid};
 
 (function(){
 var SB_URL='https://wymlxstqeeygswyywakd.supabase.co', SB_KEY='sb_publishable_ricN_5WXc2Yerro03tbcbA_Or7FdQWE';
@@ -458,6 +462,11 @@ function paintGlance(){
    '<div class="kpi'+(T.prof<0?' warn':'')+'"><span>이익</span><b>'+(T.prof<0?'−':'')+Math.abs(Math.round(T.prof/10000)).toLocaleString('ko-KR')+'<small>만원</small></b>'+dtx(T.prof,TP.prof,mw,hasP)+'</div>'+
    '<div class="kpi'+(T.unpaid?' warn':'')+'"><span>수련비 미납</span><b>'+T.unpaid+'<small>명</small></b></div></div>';
   h+='<div class="sec"><h3>알림</h3>'+(al.length?al.map(function(a){ return '<div class="al">'+a+'</div>'; }).join(''):'<div class="al ok">지금 확인이 필요한 항목이 없습니다.</div>')+'</div>';
+  var UN=HQ_DOJ.map(function(d){ return N[d[0]].has?hqUnpaid(IDX[d[0]],ym):[]; });
+  h+='<div class="sec"><h3>'+M+'월 수련비 미납자</h3>'+(T.unpaid?'<p class="hint">이름은 그 도장의 수납 명단 기준입니다. 학부모 안내 문구는 각 도장 앱의 수납 → 월 요약에서 이름별로 복사할 수 있습니다.</p>':'')+
+   HQ_DOJ.map(function(d,i){ if(!N[d[0]].has) return ''; return '<div class="row"><span><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+' '+UN[i].length+'명</span><b style="font-weight:600;text-align:right">'+(UN[i].length?esc(UN[i].join(', ')):'없음')+'</b></div>'; }).join('')+
+   (T.unpaid?'<div class="frm" style="margin:10px 0 0"><button class="mbtn" id="gun">미납자 명단 복사</button></div>':'<div class="empty">이번 달 미납자가 없습니다.</div>')+'</div>';
+  window.__unText=M+'월 수련비 미납자\n'+HQ_DOJ.map(function(d,i){ return UN[i].length?d[1]+' '+UN[i].length+'명: '+UN[i].join(', '):''; }).filter(Boolean).join('\n');
   var rows=HQ_DOJ.map(function(d,i){ var n=N[d[0]], p=P[d[0]]; if(!n.has) return '<tr><td class="l"><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</td><td colspan="7">이 달 수납 명단이 없습니다.</td></tr>';
     var rate=n.inc>0?Math.round(n.prof/n.inc*100)+'%':'-', dd=p.has?n.act-p.act:null;
     return '<tr><td class="l"><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</td><td>'+n.act+(dd==null||dd===0?'':'<small class="dl">'+(dd>0?'▲':'▼')+Math.abs(dd)+'</small>')+'</td><td>'+AMO(n.inc)+'</td><td>'+AMO(n.ex)+'</td><td'+(n.prof<0?' class="warn"':'')+'>'+(n.prof<0?'−':'')+AMO(Math.abs(n.prof))+'</td><td>'+rate+'</td><td'+(n.unpaid?' class="warn"':'')+'>'+n.unpaid+'</td><td>'+ago(IDX[d[0]].upd)+'</td></tr>'; }).join('');
@@ -470,7 +479,7 @@ function paintGlance(){
 }
 $('glance').addEventListener('click',function(e){
   var t=e.target; if(!t||!t.id) return;
-  if(t.id==='gpv'&&cur>0){ cur--; paint(); paintGlance(); } else if(t.id==='gnx'&&cur<MON.length-1){ cur++; paint(); paintGlance(); } else if(t.id==='gbk') doBackup(); else if(t.id==='gbf') doBackup(true);
+  if(t.id==='gpv'&&cur>0){ cur--; paint(); paintGlance(); } else if(t.id==='gnx'&&cur<MON.length-1){ cur++; paint(); paintGlance(); } else if(t.id==='gbk') doBackup(); else if(t.id==='gbf') doBackup(true); else if(t.id==='gun'){ var tx=window.__unText||''; (navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(function(){ toast('미납자 명단을 복사했습니다.'); },function(){ toast('복사하지 못했습니다.',true); }); }
 });
 
 /* ---------- 백업 ---------- */

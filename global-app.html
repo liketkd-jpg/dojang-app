@@ -3202,7 +3202,8 @@ function paySummary(d,ym,docs){
     <p class="note">행사·특강은 반마다 항목이 달라 결제 방법 구분 없이 합계로만 보여 줍니다.</p></section>
   <section class="panel"><h2>반별 매출</h2><div class="scroll"><table class="tbl"><thead><tr><th>반</th><th>재원</th>${PCATS.map(([i,n])=>`<th>${n}</th>`).join('')}<th>합계</th></tr></thead><tbody>${crow}</tbody></table></div></section>
   <section class="panel"><h2>수련비 미납</h2><p class="sec-sub">재원 중인데 ${S.month}월 수련비 입금이 없는 학생입니다. 휴관 학생은 제외합니다.</p>
-    ${unpaid.length?`<div class="chips">${unpaid.map(u=>`<button class="chip" data-act="payk" data-v="${u.k}">${esc((cl.find(c=>c.id===u.k)||{}).name||u.k)} · ${esc(u.n)}</button>`).join('')}</div>`:`<div class="empty"><b>미납이 없습니다</b></div>`}</section>`;
+    ${unpaid.length?`<div class="chips">${unpaid.map(u=>`<button class="chip" data-act="payk" data-v="${u.k}">${esc((cl.find(c=>c.id===u.k)||{}).name||u.k)} · ${esc(u.n)}</button>`).join('')}</div>`:`<div class="empty"><b>미납이 없습니다</b></div>`}
+    ${unpaid.length?`<h3 style="margin:16px 0 4px;font-size:15px">학부모 안내 문구</h3><p class="note">이름 옆 「문구 복사」를 누른 뒤 카톡·문자에 붙여 넣으세요. 입금하셨는데 미납으로 보이면 수납 화면에서 입금액을 먼저 확인해 주세요.</p><div class="unp-list">${unpaid.map(u=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><span>${esc(u.n)}</span><button type="button" class="btn" data-act="unpMsg" data-n="${esc(u.n)}">문구 복사</button></div>`).join('')}</div><div style="margin-top:10px"><button type="button" class="btn" data-act="unpAll" data-n="${esc(unpaid.map(u=>u.n).join(','))}">미납 명단 복사</button></div>`:''}</section>`;
 }
 function updatePayTotals(){
   const tb=$('#payTbl'); if(!tb) return; const cs={}; let gt=0;
@@ -4010,6 +4011,7 @@ function evCopyText(e){
   const un=(e.m||[]).filter(m=>!m.paid), g=e.k==='gukgi';
   return (e.t||evKN(e.k))+' 미납 '+un.length+'명\n'+un.map(m=>m.n+(g?'('+m.p+'품)':'')+' '+fmt(evFee(e,m))+'원').join('\n');
 }
+function unpText(n){ const d=S.payD||(S.cfg.dojangs[0]||{}).id; return '안녕하세요, '+dname(d)+'입니다.\n'+n+' 학생의 '+S.month+'월 수련비 입금이 아직 확인되지 않아 안내드립니다.\n이미 입금하셨다면 알려 주세요. 감사합니다.'; }
 async function evCopy(txt){
   try{ await navigator.clipboard.writeText(txt); return true; }catch(err){}
   try{ const ta=document.createElement('textarea'); ta.value=txt; ta.style.cssText='position:fixed;opacity:0;top:0'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok; }catch(err){ return false; }
@@ -4118,6 +4120,8 @@ function evClick(a,b,v){
       let n=0; evWrite(S.evId,doc=>{ (src.m||[]).forEach(x=>{ if(doc.m.some(y=>y.n===x.n)) return; const m={n:x.n,c:x.c||'',paid:false}; if(doc.k==='gukgi') m.p=(+x.p)||evPum(x.n); doc.m.push(m); n++; }); });
       toast(n+'명을 가져왔습니다. 납부 표시는 비어 있는 상태로 시작합니다.'); evKeep(); return true;
     }
+    case 'unpMsg': evCopy(unpText(b.dataset.n)).then(ok=>toast(ok?b.dataset.n+' 학부모 안내 문구를 복사했습니다. 카톡·문자에 붙여 넣으세요.':'복사하지 못했습니다.',!ok)); return true;
+    case 'unpAll': { const ns=(b.dataset.n||'').split(',').filter(Boolean), d=S.payD||(S.cfg.dojangs[0]||{}).id; evCopy(dname(d)+' '+S.month+'월 수련비 미납 '+ns.length+'명\n'+ns.join('\n')).then(ok=>toast(ok?'미납 명단을 복사했습니다.':'복사하지 못했습니다.',!ok)); return true; }
     case 'evCopyUn': { const e=S.ev.get(S.evId); if(!e) return true; evCopy(evCopyText(e)).then(ok=>toast(ok?'미납자 명단을 복사했습니다. 카톡 등에 붙여 넣으세요.':'복사하지 못했습니다. 명단을 길게 눌러 직접 복사해 주세요.',!ok)); return true; }
     case 'evRm': { const n=b.dataset.n; evWrite(S.evId,doc=>{ doc.m=doc.m.filter(x=>x.n!==n); }); evKeep(); return true; }
   }

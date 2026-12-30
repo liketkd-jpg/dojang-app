@@ -465,34 +465,55 @@ function paintGlance(){
   h+='<div class="sec"><h3>도장별 요약 (원)</h3><div class="tw"><table class="tt"><thead><tr><th class="l"></th><th>재원</th><th>수입</th><th>지출</th><th>이익</th><th>이익률</th><th>미납(명)</th><th>마지막 저장</th></tr></thead><tbody>'+rows+
    '<tr class="sum"><td class="l">합계</td><td>'+T.act+'</td><td>'+AMO(T.inc)+'</td><td>'+AMO(T.ex)+'</td><td>'+(T.prof<0?'−':'')+AMO(Math.abs(T.prof))+'</td><td>'+trate+'</td><td>'+T.unpaid+'</td><td></td></tr></tbody></table></div>'+
    '<p class="hint" style="margin-top:10px">수입·지출은 회계 탭과 같은 기준입니다. 직접 입력하는 급여·임대료 등이 아직 안 들어간 달은 이익이 크게 보일 수 있습니다.</p></div>';
-  h+='<div class="sec"><h3>자료 백업</h3><p class="hint">'+bk.txt+' 파일에는 원생·직원 개인정보가 들어 있으니 본인 컴퓨터에만 보관해 주세요.</p><button class="mbtn" id="gbk">전체 자료 내려받기</button></div>';
+  h+='<div class="sec"><h3>자료 백업</h3><p class="hint">'+bk.txt+' 파일에는 원생·직원 개인정보가 들어 있으니 본인 컴퓨터에만 보관해 주세요.</p><div class="frm" style="margin:0"><button class="mbtn" id="gbk">전체 자료 백업하기</button>'+(window.showDirectoryPicker?'<button class="mbtn" id="gbf">백업 폴더 바꾸기</button>':'')+'</div>'+(window.showDirectoryPicker?'<p class="hint" style="margin-top:8px">처음 한 번 폴더를 고르면 그 뒤로는 같은 폴더의 「'+BK_FILE+'」 파일에 덮어씁니다. 크롬을 새로 켠 뒤 처음에는 「허용」을 눌러 주세요.</p>':'')+'</div>';
   $('glance').innerHTML=h;
 }
 $('glance').addEventListener('click',function(e){
   var t=e.target; if(!t||!t.id) return;
-  if(t.id==='gpv'&&cur>0){ cur--; paint(); paintGlance(); } else if(t.id==='gnx'&&cur<MON.length-1){ cur++; paint(); paintGlance(); } else if(t.id==='gbk') doBackup();
+  if(t.id==='gpv'&&cur>0){ cur--; paint(); paintGlance(); } else if(t.id==='gnx'&&cur<MON.length-1){ cur++; paint(); paintGlance(); } else if(t.id==='gbk') doBackup(); else if(t.id==='gbf') doBackup(true);
 });
 
 /* ---------- 백업 ---------- */
-var BK_BUSY=false;
-async function doBackup(){
-  if(BK_BUSY) return; BK_BUSY=true; toast('전체 자료를 모으는 중입니다. 잠시만 기다려 주세요.');
+var BK_BUSY=false, BK_FILE='도장자료백업_최신.json';
+/* 백업 폴더: 크롬의 폴더 선택 기능. 고른 폴더 정보는 이 컴퓨터의 브라우저에만 저장됩니다 */
+function idb(){ return new Promise(function(ok,no){ var q=indexedDB.open('hq-backup',1); q.onupgradeneeded=function(){ q.result.createObjectStore('k'); }; q.onsuccess=function(){ ok(q.result); }; q.onerror=function(){ no(q.error); }; }); }
+async function idbGet(){ try{ var d=await idb(); return await new Promise(function(ok){ var r=d.transaction('k').objectStore('k').get('dir'); r.onsuccess=function(){ ok(r.result||null); }; r.onerror=function(){ ok(null); }; }); }catch(e){ return null; } }
+async function idbPut(v){ try{ var d=await idb(); await new Promise(function(ok,no){ var t=d.transaction('k','readwrite'); t.objectStore('k').put(v,'dir'); t.oncomplete=ok; t.onerror=no; }); }catch(e){} }
+/* 폴더 확보: 저장된 폴더(필요하면 허용 요청) → 없으면 새로 고르기. 안 되면 null → 다운로드 폴더로 */
+async function bkDir(forcePick){
+  if(!window.showDirectoryPicker) return null;
   try{
+    var h=forcePick?null:await idbGet();
+    if(h){ var o={mode:'readwrite'}, p=await h.queryPermission(o); if(p!=='granted') p=await h.requestPermission(o); if(p==='granted') return h; }
+    h=await window.showDirectoryPicker({mode:'readwrite',id:'dojang-backup'}); await idbPut(h); return h;
+  }catch(e){ return null; }
+}
+async function doBackup(forcePick){
+  if(BK_BUSY) return; BK_BUSY=true;
+  try{
+    var dir=await bkDir(forcePick===true);
+    toast('전체 자료를 모으는 중입니다. 잠시만 기다려 주세요.');
     var out=[], from=0, step=500;
     for(;;){
       var r=await c.from('docs').select('dojang,path,data,updated_at').in('dojang',['d1','d2','d3','d4','hq']).not('path','like','photo/*').not('path','like','bak/*').not('path','like','payroll/bak-*').order('dojang').order('path').range(from,from+step-1);
       if(r.error) throw r.error; out=out.concat(r.data||[]); if((r.data||[]).length<step) break; from+=step;
     }
-    var now=new Date(), ymd=now.getFullYear()+('0'+(now.getMonth()+1)).slice(-2)+('0'+now.getDate()).slice(-2);
-    var txt=JSON.stringify({app:'kickstart-dojang-backup',v:1,at:now.toISOString(),count:out.length,rows:out});
-    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'})); a.download='도장자료백업_'+ymd+'.json'; document.body.appendChild(a); a.click(); a.remove();
+    var now=new Date(), txt=JSON.stringify({app:'kickstart-dojang-backup',v:1,at:now.toISOString(),count:out.length,rows:out}), where='';
+    if(dir){
+      try{ var fh=await dir.getFileHandle(BK_FILE,{create:true}), wr=await fh.createWritable(); await wr.write(txt); await wr.close(); where='「'+dir.name+'」 폴더의 '+BK_FILE+' (이전 파일을 덮어썼습니다)'; }
+      catch(e){ dir=null; }
+    }
+    if(!dir){
+      var ymd=now.getFullYear()+('0'+(now.getMonth()+1)).slice(-2)+('0'+now.getDate()).slice(-2);
+      var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'})); a.download='도장자료백업_'+ymd+'.json'; document.body.appendChild(a); a.click(); a.remove(); where='다운로드 폴더';
+    }
     LASTBK={at:now.toISOString(),count:out.length,kb:Math.round(txt.length/1024)};
     var w=await c.from('docs').upsert({dojang:'hq',path:'meta/lastbackup',data:LASTBK,updated_at:now.toISOString()},{onConflict:'dojang,path'});
-    paintGlance(); toast('백업 파일을 내려받았습니다 (자료 '+out.length+'건). 다운로드 폴더를 확인해 주세요.'+(w.error?' 다만 백업 기록은 저장하지 못했습니다.':''),!!w.error);
+    paintGlance(); toast('백업했습니다 (자료 '+out.length+'건) → '+where+(w.error?' 다만 백업 기록은 저장하지 못했습니다.':''),!!w.error);
   }catch(err){ toast('백업하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.',true); }
   BK_BUSY=false;
 }
-$('bk').onclick=doBackup;
+$('bk').onclick=function(){ doBackup(); };
 
 /* ---------- 월 마감 · 수정 기록 ---------- */
 async function saveClose(){

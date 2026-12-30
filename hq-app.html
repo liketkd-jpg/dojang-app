@@ -154,7 +154,7 @@ function hqMk(){ var a=[]; for(var i=0;i<13;i++) a.push(0); return a; }
 /* 한 도장·한 해: 수입(inc), 자동 지출(auto[id]), 본부 입력 지출(man[id]) — 도장 앱의 월 정산 계산과 같은 방식 */
 function hqAcct(x,Y,did,entries,payroll){
   var items=(x.cfg&&x.cfg.items&&x.cfg.items.length)?x.cfg.items:HQ_ITEMS, type={}, name={};
-  items.forEach(function(i){ type[i.id]=i.t; name[i.id]=i.name||i.k||i.id; });
+  items.forEach(function(i){ type[i.id]=i.t; name[i.id]=i.name||i.k||i.id; }); [['e21','생활용품'],['e22','음료·간식'],['e23','차량용품']].forEach(function(p){ if(!type[p[0]]){ type[p[0]]='ex'; name[p[0]]=p[1]; } });
   var skip={}; HQ_MAN.forEach(function(m){ if(m.app) skip[m.app]=1; });
   var inc=hqMk(), inItems={}, auto={}, man={}; HQ_MAN.forEach(function(m){ man[m.id]=hqMk(); });
   function add(i,m,a){ if(!type[i]||!(m>=1&&m<=12)||!isFinite(a)) return;

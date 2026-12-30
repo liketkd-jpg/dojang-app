@@ -1957,20 +1957,22 @@ function txRow(t){
 }
 
 /* ---------- 지출 영수증 사진 ---------- */
-const EX_KW=[['주유비',['주유','에너지','오일뱅크','s-oil','soil','gs칼텍스','칼텍스','충전소','lpg']],['차량 유지 관리비',['정비','카센터','세차','타이어','오토','자동차','엔진오일','주차','하이패스','모터스']],['문구 용품',['문구','오피스','다이소','알파','교보','프린트','복사','인쇄']],['식비',['식당','치킨','피자','김밥','분식','국밥','고기','카페','커피','스타벅스','베이커리','빵','도시락','배달','맥도날드','롯데리아','버거','마트','편의점','gs25','cu','세븐일레븐','이마트']],['인터넷/전화',['통신','kt','skt','lg유플러스','텔레콤']],['광고비',['광고','현수막','간판','전단']],['용품비',['스포츠','용품','체육','도복','보호구','샌드백']]];
+const EX_KW=[['주유비',['주유','에너지','오일뱅크','s-oil','soil','gs칼텍스','칼텍스','충전소','lpg']],['차량 유지 관리비',['정비','카센터','세차','타이어','오토','자동차','엔진오일','주차','하이패스','모터스']],['차량용품',['카랑','블랙박스','방향제','자동차용품','카매트','차량용품']],['문구 용품',['문구','오피스','알파','교보','프린트','복사','인쇄']],['생활용품',['다이소','생활','잡화']],['음료·간식',['카페','커피','스타벅스','투썸','이디야','빽다방','메가','컴포즈','음료','주스','베이커리','빵','과자','간식','아이스크림','도넛','닥터플러스']],['식비',['식당','치킨','피자','김밥','분식','국밥','고기','도시락','배달','맥도날드','롯데리아','버거','마트','편의점','gs25','cu','세븐일레븐','이마트']],['인터넷/전화',['통신','kt','skt','lg유플러스','텔레콤']],['광고비',['광고','현수막','간판','전단']],['용품비',['스포츠','용품','체육','도복','보호구','샌드백']]];
 function exItems(){ return S.cfg.items.filter(x=>x.t==='ex'&&!x.hide); }
 function exGuess(merchant,ai){ const its=exItems(); let it=ai&&its.find(x=>x.name===ai); let src=it?'ai':''; if(!it){ const m=String(merchant||'').toLowerCase(); for(const [nm,ks] of EX_KW){ if(ks.some(k=>m.includes(k))){ it=its.find(x=>(x.k||x.name)===nm); if(it){ src='kw'; break; } } } } if(!it){ it=its.find(x=>(x.k||x.name)==='기타'); src=''; } return {id:it?it.id:'',src}; }
 function exPrompt(){ return `이 이미지는 태권도장의 지출 영수증(카드 전표, 현금영수증, 간이영수증 등) 사진입니다. 읽은 결과를 JSON 하나로만 답하세요.
 - amount: 인쇄된 결제(승인) 합계 금액(원, 정수). 읽을 수 없으면 null.
 - paidAt: 거래 날짜 YYYY-MM-DD. 읽을 수 없으면 null.
 - merchant: 가맹점(상호)명. 읽을 수 없으면 "".
-- category: 아래 지출 분류 중 이 영수증에 가장 알맞은 것 하나를 글자 그대로. 가맹점명과 구매 내역으로 판단하고, 애매하면 null. 분류: ${exItems().map(x=>x.name).join(', ')}
-- memo: 구매 내역을 한 줄(20자 이내)로. 없으면 "".
-- 손글씨 중 줄을 그어 지운(취소선) 글자는 무시하고, 그 옆이나 위에 새로 고쳐 쓴 이름만 읽으세요. 이름만 적혀 있고 항목이 없으면 item은 빈 문자열(교육비로 처리됨)입니다.
+- category: 아래 지출 분류 중 이 영수증 전체에 가장 알맞은 것 하나를 글자 그대로. 애매하면 null.
+- lines: 영수증의 구매 품목을 분류별로 묶은 배열. 각 원소는 {"category":분류,"amount":그 분류 품목들의 금액 합(원, 정수),"memo":대표 품목 이름 몇 개(20자 이내)}. 모든 lines의 amount 합이 amount와 같아야 합니다(할인·부가세를 반영한 실제 결제 금액 기준). 품목이 한 가지 분류뿐이면 원소 하나만 쓰고, 품목을 읽을 수 없으면 빈 배열 [].
+- 분류: ${exItems().map(x=>x.name).join(', ')}
+- 분류 기준: 식비=식사(밥·배달·도시락), 음료·간식=커피·음료·빵·과자, 문구 용품=종이·봉투·테이프·박스·펜 같은 사무용품, 생활용품=물티슈·식탁보·청소·위생용품 같은 잡화, 차량용품=방향제·블랙박스 같은 자동차 용품, 차량 유지 관리비=정비·세차·주차·하이패스, 용품비=도복·보호구 같은 태권도 용품. 위에 없는 분류 이름은 쓰지 마세요.
+- 손글씨 중 줄을 그어 지운(취소선) 글자는 무시하고, 그 옆이나 위에 새로 고쳐 쓴 글자만 읽으세요.
 - 영수증의 날짜가 2자리 연도(예: 26-10-13)이면 20을 앞에 붙여 2026-10-13으로 답하세요.
 - note: 읽기 어렵거나 불확실한 부분이 있으면 한 줄, 없으면 "".
 카드번호, 승인번호, 사업자번호, 전화번호는 읽지도 답에 넣지도 마세요.
-예: {"amount":58000,"paidAt":"2026-10-12","merchant":"OO주유소","category":"유류비","memo":"휘발유","note":""}`; }
+예: {"amount":14700,"paidAt":"2026-12-24","merchant":"OO카페","category":"음료·간식","lines":[{"category":"음료·간식","amount":14700,"memo":"아메리카노 외"}],"note":""}`; }
 async function exRead(files){
   let smp=null; try{ smp=await window.claude.use('sample'); }catch(e){}
   if(!smp){ S.rcCan=false; for(const f of files){ const img=await prepImage(f); S.ex.unshift(newExManual(img.thumb,'자동 인식을 쓸 수 없어 직접 입력합니다.')); } render(); return; }
@@ -1981,7 +1983,7 @@ async function exRead(files){
       const j=await smp.json(exPrompt(),{images:[img.blob],signal:ex.ctl.signal,cache:false});
       const okd=/^\d{4}-\d{2}-\d{2}$/.test(j.paidAt||'');
       ex.date=okd?j.paidAt:todayStr(); ex.dateRead=okd; ex.a=+j.amount>0?Math.round(+j.amount):0; ex.merchant=String(j.merchant||'').trim(); ex.memo=String(j.memo||'').trim(); ex.note=String(j.note||'');
-      const g=exGuess(ex.merchant+' '+ex.memo,j.category); ex.i=g.id; ex.src=g.src; ex.d=LOCK?LOCK.id:(S.form.d||(S.cfg.dojangs[0]||{}).id||'');
+      const g=exGuess(ex.merchant+' '+ex.memo,j.category); ex.i=g.id; ex.src=g.src; ex.lines=exBuildLines(j,ex); ex.d=LOCK?LOCK.id:(S.form.d||(S.cfg.dojangs[0]||{}).id||'');
       ex.status='ready'; exDupe(ex);
     }catch(e){ if(e&&e.code==='cancelled'){ S.ex=S.ex.filter(z=>z!==ex); } else if(e&&e.code==='sampling_disabled'){ S.ex=S.ex.filter(z=>z!==ex); S.rcCan=false; S.ex.unshift(newExManual(ex.thumb,'자동 인식을 쓸 수 없어 직접 입력합니다.')); } else { ex.status='error'; ex.err=rcErr(e); } }
     render();
@@ -1989,7 +1991,7 @@ async function exRead(files){
 }
 
 function newRcManual(thumb,note){ return {id:++S.rcSeq,status:'ready',thumb:thumb||'',ctl:null,hand:[],entries:[],total:0,date:todayStr(),dateRead:false,note:note||'',dupe:false,lines:[{nameText:'',sel:'',cat:'i1',f:'c',amt:0,why:'학생을 선택해 주세요.',warn:true,note:''}]}; }
-function newExManual(thumb,note){ const g=exGuess('',null); return {id:++S.exSeq,status:'ready',thumb:thumb||'',ctl:null,date:todayStr(),dateRead:false,a:0,merchant:'',memo:'',note:note||'',i:g.id,src:'',d:LOCK?LOCK.id:(S.form.d||(S.cfg.dojangs[0]||{}).id||''),dupe:false}; }
+function newExManual(thumb,note){ const g=exGuess('',null); return {id:++S.exSeq,status:'ready',thumb:thumb||'',ctl:null,date:todayStr(),dateRead:false,a:0,merchant:'',memo:'',note:note||'',i:g.id,src:'',lines:[{i:g.id,a:0,m:''}],d:LOCK?LOCK.id:(S.form.d||(S.cfg.dojangs[0]||{}).id||''),dupe:false}; }
 
 
 /* ---------- 출석 체크 ---------- */
@@ -2610,7 +2612,29 @@ function viewRcv(){
   return `<div class="form"><section class="panel" style="padding-bottom:12px">${seg}<p class="sec-sub" style="margin:8px 0 0">${m==='ex'?'주유·정비·문구·식비 등 쓴 돈의 영수증입니다. 지출 내역에 올라갑니다.':'수강료·심사비 등을 카드로 받은 영수증입니다. 영수증에 적은 이름·항목대로 학생 납부로 체크합니다.'}</p></section>${m==='ex'?exPanel():payReceipt(d,ym)}</div>`;
 }
 function exMemo(ex){ return [ex.merchant,ex.memo].filter(Boolean).join(' · '); }
-function exDupe(ex){ ex.dupe=[...S.tx.values()].some(t=>t.t==='ex'&&t.date===ex.date&&+t.a===+ex.a&&(!ex.d||t.d===ex.d)); }
+function exLines(ex){ return (ex.lines&&ex.lines.length)?ex.lines:(ex.lines=[{i:ex.i,a:ex.a,m:''}]); }
+function exBuildLines(j,ex){
+  const its=exItems(), out=[];
+  (Array.isArray(j.lines)?j.lines:[]).forEach(l=>{ if(!l) return; const a=Math.round(+l.amount||0); if(!(a>0)) return; const it=its.find(x=>x.name===l.category); const id=it?it.id:ex.i; const memo=String(l.memo||l.name||'').trim().slice(0,30); const k=out.find(z=>z.i===id); if(k){ k.a+=a; if(memo&&!k.m.includes(memo)&&k.m.length<30) k.m=(k.m?k.m+', ':'')+memo; } else out.push({i:id,a,m:memo}); });
+  if(!out.length) return [{i:ex.i,a:ex.a,m:String(ex.memo||'')}];
+  const sum=out.reduce((s,z)=>s+z.a,0);
+  if(!(ex.a>0)) ex.a=sum;
+  if(out.length===1) out[0].a=ex.a;
+  return out;
+}
+function exLinesHtml(ex,its){
+  const L=exLines(ex), multi=L.length>1, sum=L.reduce((s,l)=>s+(+l.a||0),0);
+  const hint=ex.src==='ai'?'(사진을 보고 추정)':ex.src==='kw'?'(가맹점명으로 추정)':'(추정하지 못해 기타로 넣었습니다)';
+  const rows=L.map((l,n)=>`<div style="border:1px solid var(--line);border-radius:10px;padding:8px;margin:0 0 8px">
+    <div class="field" style="margin:0 0 6px"><label for="exLi${ex.id}_${n}">지출 분류${multi?' '+(n+1):''}${n===0?' '+hint:''}</label><select id="exLi${ex.id}_${n}" data-exl="i" data-id="${ex.id}" data-li="${n}">${its.map(x=>`<option value="${x.id}" ${l.i===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+    ${multi?`<div class="field" style="margin:0 0 6px"><label for="exLa${ex.id}_${n}">금액 (원)</label><input class="inp n" id="exLa${ex.id}_${n}" data-exl="a" data-id="${ex.id}" data-li="${n}" inputmode="numeric" value="${l.a?fmtIn(l.a):''}" style="max-width:190px"></div>`:''}
+    <div class="field" style="margin:0"><label for="exLm${ex.id}_${n}">품목 메모</label><input class="inp" id="exLm${ex.id}_${n}" data-exl="m" data-id="${ex.id}" data-li="${n}" value="${esc(l.m||'')}"></div>
+    ${multi?`<button type="button" class="btn ghost sm" data-act="exLnDel" data-v="${ex.id}" data-li="${n}" style="margin-top:6px">이 줄 지우기</button>`:''}
+  </div>`).join('');
+  const chk=multi?`<div class="chk ${sum===ex.a?'ok':'bad'}" style="margin:0 0 8px"><b>합계 확인</b><span>분류별 ${evWon(sum)}</span><span>영수증 ${evWon(ex.a)}</span>${sum===ex.a?'':`<span>차이 ${evWon(Math.abs(ex.a-sum))}</span>`}</div>`:'';
+  return rows+chk+`<button type="button" class="btn ghost sm" data-act="exLnAdd" data-v="${ex.id}" style="margin-bottom:8px">분류 나누기 (줄 추가)</button>`;
+}
+function exDupe(ex){ const L=exLines(ex); ex.dupe=[...S.tx.values()].some(t=>t.t==='ex'&&t.date===ex.date&&(!ex.d||t.d===ex.d)&&(+t.a===+ex.a||(L.length>1&&L.some(l=>+l.a>0&&+t.a===+l.a)))); }
 function exPanel(){
   if(MODE==='central') return '';
   const up=`<section class="panel"><h2>지출 영수증 사진으로 입력</h2><p class="sec-sub">영수증을 찍거나 사진을 고르면 금액·날짜·가맹점을 읽고 지출 분류를 추정합니다. 확인하고 저장을 눌러야 지출 내역에 올라갑니다.</p>
@@ -2626,9 +2650,9 @@ function exPanel(){
     return `<section class="panel"><div class="filters" style="align-items:flex-start;flex-wrap:nowrap">${th}<div style="min-width:0;flex:1"><b>인식 결과</b><div class="sec-sub" style="margin:2px 0 6px">${ex.a?'':'금액을 읽지 못했습니다. '}${ex.merchant?'가맹점 '+esc(ex.merchant):'가맹점을 읽지 못했습니다.'}${ex.note?' · '+esc(ex.note):''}</div></div></div>
       <div class="field"><label for="exDt${ex.id}">날짜${ex.dateRead?'':' (읽지 못해 오늘로 넣었습니다)'}</label><input class="inp" id="exDt${ex.id}" type="date" data-ex="date" data-id="${ex.id}" value="${esc(ex.date)}" style="max-width:190px"></div>
       ${!LOCK?`<div class="field"><label for="exD${ex.id}">도장</label><select id="exD${ex.id}" data-ex="d" data-id="${ex.id}">${S.cfg.dojangs.map(d=>`<option value="${d.id}" ${ex.d===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>`:''}
-      <div class="field"><label for="exI${ex.id}">지출 분류${ex.src==='ai'?' (사진을 보고 추정)':ex.src==='kw'?' (가맹점명으로 추정)':' (추정하지 못해 기타로 넣었습니다)'}</label><select id="exI${ex.id}" data-ex="i" data-id="${ex.id}">${its.map(x=>`<option value="${x.id}" ${ex.i===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
-      <div class="field"><label for="exA${ex.id}">금액 (원)</label><input class="inp n" id="exA${ex.id}" data-ex="a" data-id="${ex.id}" inputmode="numeric" value="${ex.a?fmtIn(ex.a):''}" style="max-width:190px"></div>
-      <div class="field"><label for="exM${ex.id}">메모</label><input class="inp" id="exM${ex.id}" data-ex="m" data-id="${ex.id}" value="${esc(exMemo(ex))}"></div>
+      <div class="field"><label for="exA${ex.id}">영수증 합계 금액 (원)</label><input class="inp n" id="exA${ex.id}" data-ex="a" data-id="${ex.id}" inputmode="numeric" value="${ex.a?fmtIn(ex.a):''}" style="max-width:190px"></div>
+      <div class="field"><label for="exM${ex.id}">가맹점</label><input class="inp" id="exM${ex.id}" data-ex="m" data-id="${ex.id}" value="${esc(ex.merchant||'')}"></div>
+      ${exLinesHtml(ex,its)}
       ${ex.dupe?`<div class="msg" role="alert" style="display:block">같은 날짜·금액의 지출이 이미 있습니다. 중복이 아닌지 확인하세요.</div>`:''}
       <div class="row-actions"><button class="btn" data-act="exApply" data-v="${ex.id}">${ex.dupe?'그래도 저장':'확인하고 저장'}</button><button class="btn ghost" data-act="exDel" data-v="${ex.id}">버리기</button></div></section>`;
   }).join('');
@@ -5139,7 +5163,7 @@ const MAN_D=[
    ["인원","<ol class=\"man-steps\"><li>입관·복관·휴관·이관·퇴관 수를 적으면 <b>총원</b>이 계산됩니다. 총원 = 전월 총원 + 입관 + 복관 − 휴관 − 이관 − 퇴관.</li></ol>총원 칸에 직접 적으면 그 값이 우선하고, 계산과 다르면 “차이”가 표시됩니다. 1월은 전월이 없으니 총원을 직접 적어 주세요.","people"],
    ["연간표","월별 수입·지출·인원을 1년 단위로 보여 줍니다. 숫자는 월 정산과 인원에서 온 값입니다."],
    ["빠른 입력","수납 말고 개별 수입·지출을 바로 넣을 때 씁니다.<ol class=\"man-steps\"><li><b>수입 / 지출</b>을 고릅니다.</li><li><b>도장</b>을 고릅니다.</li><li><b>항목</b>을 고릅니다. 없는 항목은 “+ 항목 추가”로 만듭니다.</li><li><b>금액</b>을 넣고 아래 저장 버튼을 누릅니다. +1만, +5만 버튼으로 빠르게 더할 수 있습니다.</li></ol>입력한 내역은 <b>입력 내역</b> 메뉴에서 고치거나 지울 수 있습니다.","quick"],
-   ["영수증 사진 입력 (지출)","지출 영수증을 찍으면 읽어서 입력해 줍니다.<ol class=\"man-steps\"><li><b>카메라로 촬영</b> 또는 <b>사진 선택</b>으로 영수증을 올립니다.</li></ol>위쪽 탭에서 <b>지출 영수증</b>(주유·문구 등)과 <b>카드 수납 영수증</b>을 고를 수 있습니다. 확인한 뒤 확정해야 저장됩니다.","rcv"]]],
+   ["영수증 사진 입력 (지출)","지출 영수증을 찍으면 읽어서 입력해 줍니다.<ol class=\"man-steps\"><li><b>카메라로 촬영</b> 또는 <b>사진 선택</b>으로 영수증을 올립니다.</li><li>품목을 읽어 <b>문구 용품·생활용품·식비·음료·간식·주유비·차량 유지 관리비·차량용품</b> 등 분류별로 나눠 보여 줍니다. 분류가 틀리면 <b>지출 분류</b>를 고치고, 더 나누려면 <b>분류 나누기 (줄 추가)</b>를 누릅니다. 분류별 금액의 합이 영수증 금액과 같아야 저장됩니다.</li></ol>위쪽 탭에서 <b>지출 영수증</b>(주유·문구 등)과 <b>카드 수납 영수증</b>을 고를 수 있습니다. 확인한 뒤 확정해야 저장됩니다.","rcv"]]],
  ["파트타임","메뉴: 파트타임",[
    ["근무시간 입력","<ol class=\"man-steps\"><li><b>새 직원 이름</b>을 적고 <b>직원 추가</b>를 누릅니다. 지난달 직원은 <b>지난달 직원 불러오기</b>로 한 번에 가져옵니다.</li><li>직원마다 날짜별 근무시간과 시급을 적으면 급여가 계산됩니다.</li></ol>입력한 내용은 급여 시스템 쪽으로도 전달됩니다. 주휴수당은 주 15시간 이상 근무하면 자동 계산됩니다. 실제 지급 전에는 노무사 등과 확인하세요.","pt"]]],
  ["설정","메뉴: 설정",[
@@ -5848,9 +5872,14 @@ document.addEventListener('click',ev=>{
     case 'exPick': { const el=document.getElementById(v==='cam'?'exCam':'exFile'); if(el) el.click(); if(S.rcCan===undefined) rcCheck(); break; }
     case 'exStop': { const ex=S.ex.find(z=>z.id===+v); if(ex&&ex.ctl) ex.ctl.abort(); break; }
     case 'exDel': S.ex=S.ex.filter(z=>z.id!==+v); render(); break;
-    case 'exApply': { const ex=S.ex.find(z=>z.id===+v); if(!ex) break; if(!ex.date||!ex.d||!ex.i||!(ex.a>0)){ toast('날짜, 분류, 금액을 확인해 주세요.',true); break; }
-      const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); saveTx({id,date:ex.date,d:ex.d,t:'ex',i:ex.i,a:ex.a,m:exMemo(ex),ts:Date.now()});
-      ex.status='done'; ex.doneMsg=`${dname(ex.d)} · ${iname(ex.i)} ${evWon(ex.a)}${exMemo(ex)?' · '+exMemo(ex):''}`; const ty=+ex.date.slice(0,4), tm=+ex.date.slice(5,7); if(ty===S.year&&tm>S.month){ S.month=tm; S.pickedMonth=true; } toast('지출을 저장했습니다.'); render(); break; }
+    case 'exApply': { const ex=S.ex.find(z=>z.id===+v); if(!ex) break; const L0=exLines(ex), L=L0.length===1?[{...L0[0],a:ex.a}]:L0;
+      if(!ex.date||!ex.d||!(ex.a>0)||L.some(l=>!l.i||!(+l.a>0))){ toast('날짜, 분류, 금액을 확인해 주세요.',true); break; }
+      if(L.reduce((s,l)=>s+(+l.a||0),0)!==ex.a){ toast('분류별 금액의 합이 영수증 금액과 같아야 합니다.',true); break; }
+      const base='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      L.forEach((l,n)=>{ const memo=[ex.merchant,l.m].filter(Boolean).join(' · '); saveTx({id:base+n,date:ex.date,d:ex.d,t:'ex',i:l.i,a:+l.a,m:memo,ts:Date.now()+n}); });
+      ex.status='done'; ex.doneMsg=`${dname(ex.d)} · ${L.map(l=>iname(l.i)+' '+evWon(l.a)).join(', ')}${ex.merchant?' · '+ex.merchant:''}`; const ty=+ex.date.slice(0,4), tm=+ex.date.slice(5,7); if(ty===S.year&&tm>S.month){ S.month=tm; S.pickedMonth=true; } toast('지출을 저장했습니다.'); render(); break; }
+    case 'exLnAdd': { const ex=S.ex.find(z=>z.id===+v); if(!ex) break; const L=exLines(ex), its=exItems(); if(L.length===1) L[0].a=ex.a; const rest=ex.a-L.reduce((s,l)=>s+(+l.a||0),0); const et=its.find(x=>(x.k||x.name)==='기타')||its[0]||{}; L.push({i:et.id||'',a:rest>0?rest:0,m:''}); render(); break; }
+    case 'exLnDel': { const ex=S.ex.find(z=>z.id===+v); if(!ex) break; const L=exLines(ex); L.splice(+b.dataset.li,1); if(L.length===1){ L[0].a=ex.a; ex.i=L[0].i; } if(!L.length) ex.lines=null; render(); break; }
     case 'rcvMode': S.rcvMode=v; render(); break;
     case 'rcPick': { const el=document.getElementById(v==='cam'?'rcCam':'rcFile'); if(el) el.click(); if(S.rcCan===undefined) rcCheck(); break; }
     case 'rcUndo': { const rc=S.rc.find(z=>z.id===+v); if(rc){ rcUndo(rc); render(); } break; }
@@ -5964,8 +5993,9 @@ document.addEventListener('change',ev=>{
   if(t.id==='prYM'){ S.prYM=t.value; render(); return; }
   if(t.dataset&&t.dataset.prmap!==undefined&&MODE==='central'){ const m={...prMap(),[t.dataset.prmap]:t.value}; S.pr.set('map',{m}); persist('payroll/map',()=>S.db.doc('payroll/map').set({m})); render(); return; }
   if(t.id==='exCam'||t.id==='exFile'){ const fs=[...(t.files||[])]; t.value=''; if(fs.length) exRead(fs); return; }
+  if(t.dataset&&t.dataset.exl){ const ex=S.ex.find(z=>z.id===+t.dataset.id); if(!ex||!ex.lines) return; const l=ex.lines[+t.dataset.li]; if(!l) return; const k=t.dataset.exl; if(k==='m'){ l.m=t.value; return; } if(k==='i'){ l.i=t.value; if(ex.lines.length===1) ex.i=t.value; ex.src='ai'; } if(k==='a') l.a=parseN(t.value); exDupe(ex); render(); return; }
   if(t.dataset&&t.dataset.ex){ const ex=S.ex.find(z=>z.id===+t.dataset.id); if(!ex) return; const k=t.dataset.ex;
-    if(k==='date'){ ex.date=t.value||todayStr(); exDupe(ex); } if(k==='d'){ ex.d=t.value; exDupe(ex); } if(k==='i'){ ex.i=t.value; ex.src='ai'; } if(k==='a'){ ex.a=parseN(t.value); exDupe(ex); } if(k==='m'){ ex.merchant=t.value; ex.memo=''; return; }
+    if(k==='date'){ ex.date=t.value||todayStr(); exDupe(ex); } if(k==='d'){ ex.d=t.value; exDupe(ex); } if(k==='i'){ ex.i=t.value; ex.src='ai'; } if(k==='a'){ ex.a=parseN(t.value); if(ex.lines&&ex.lines.length===1) ex.lines[0].a=ex.a; exDupe(ex); } if(k==='m'){ ex.merchant=t.value; ex.memo=''; return; }
     render(); return; }
   if(t.id==='rcAutoChk'){ try{ localStorage.setItem('rcAuto',t.checked?'1':'0'); }catch(e){} render(); return; }
   if(t.id==='rcFile'||t.id==='rcCam'){ const fs=[...(t.files||[])]; t.value=''; if(fs.length) rcRead(fs); return; }
@@ -6070,12 +6100,15 @@ document.addEventListener('click',ev=>{
 let rz=0; addEventListener('resize',()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{if((S.view==='dash'||S.view==='fin')&&S.loaded)drawCharts();});});
 
 /* ---------- 시작 ---------- */
+let CFG_ADDED=false;
 function normCfg(c){
   const o=c&&typeof c==='object'?c:{};
   let dj=Array.isArray(o.dojangs)&&o.dojangs.length?o.dojangs:DEF_CFG.dojangs;
   if(LOCK){ const f=dj.find(x=>x.id===LOCK.id); dj=[{id:LOCK.id,name:(f&&f.name)||LOCK.name}]; }
   const RN={'유류비':'주유비','차량유지비':'차량 유지 관리비','사무용품':'문구 용품','식사비':'식비'};
   const it=(Array.isArray(o.items)&&o.items.length?o.items:DEF_CFG.items).map(x=>x&&x.t==='ex'&&RN[x.name]?{...x,name:RN[x.name]}:x);
+  const NEWX=[['생활용품','e21'],['음료·간식','e22'],['차량용품','e23']]; const usedId=new Set(it.map(x=>x&&x.id));
+  NEWX.forEach(function(p){ if(it.some(x=>x&&x.t==='ex'&&(x.name===p[0]||x.k===p[0]))) return; let id=p[1], q=+p[1].slice(1); while(usedId.has(id)) id='e'+(++q); usedId.add(id); const pos=it.findIndex(x=>x&&x.t==='ex'&&(x.k||x.name)==='기타'); const o={id:id,t:'ex',name:p[0],k:p[0]}; if(pos>=0) it.splice(pos,0,o); else it.push(o); CFG_ADDED=true; });
   const DK={}; DEF_CFG.items.forEach(x=>{DK[x.id]=x.name;}); it.forEach(x=>{ if(x&&!x.k&&DK[x.id]) x.k=RN[DK[x.id]]||DK[x.id]; });
   const R={dojangs:clone(dj).slice(0,4),items:clone(it),fees:clone(Array.isArray(o.fees)?o.fees:DEF_FEES),attDays:+o.attDays>0?Math.round(+o.attDays):14,feeBtns:Array.isArray(o.feeBtns)?o.feeBtns.map(Number).filter(x=>x>0):DEF_FEEBTN.slice(),msgs:clone(Array.isArray(o.msgs)?o.msgs.filter(x=>x&&x.id):DEF_MSGS),classes:clone(Array.isArray(o.classes)&&o.classes.length?o.classes:DEF_CLASSES)};
   if(Array.isArray(o.xmItems)&&o.xmItems.length===5) R.xmItems=o.xmItems.map(x=>String(x)); if(o.xmOpt&&typeof o.xmOpt==='object') R.xmOpt=clone(o.xmOpt); if(o.xmCm&&typeof o.xmCm==='object'){ const m={}; Object.keys(o.xmCm).forEach(k=>{ if(/^(basic|kick|form|brk|manner):[gb]$/.test(k)&&Array.isArray(o.xmCm[k])) m[k]=o.xmCm[k].map(x=>String(x).slice(0,20)).filter(Boolean).slice(0,24); }); if(Object.keys(m).length) R.xmCm=m; } if(o.cardImg&&typeof o.cardImg==='object'){ const ci={}; ['logo','hero'].forEach(k=>{ const v=o.cardImg[k]; if(typeof v==='string'&&/^data:image\//.test(v)&&v.length<400000) ci[k]=v; }); if(Object.keys(ci).length) R.cardImg=ci; }
@@ -6094,7 +6127,7 @@ async function start(){
   if(!db){ S.loaded=true; autoPick(); render(); toast('저장소에 연결되지 않아 입력한 내용이 저장되지 않습니다.',true); return; }
   const fail=e=>{ toast('데이터를 불러오지 못했습니다. 새로고침해 주세요.',true); S.loaded=true; render(); };
   let first={m:false};
-  db.doc('config/main').onSnapshot(s=>{ if(s.exists) REM.set('config/main',clone(s.data())); if(S.pending>0&&S.loaded) return; S.cfg=s.exists?normCfg(s.data()):clone(DEF_CFG); onData(); },fail);
+  db.doc('config/main').onSnapshot(s=>{ if(s.exists) REM.set('config/main',clone(s.data())); if(S.pending>0&&S.loaded) return; S.cfg=s.exists?normCfg(s.data()):clone(DEF_CFG); onData(); if(CFG_ADDED&&MODE!=='central'){ CFG_ADDED=false; setTimeout(()=>{ try{ saveCfg(); }catch(e){} },2000); } },fail);
   db.collection('tx').onSnapshot(q=>{ if(S.pending>0&&S.loaded) return; S.tx=new Map(q.docs.map(d=>[d.id,{...d.data(),id:d.id}])); onData(); },fail);
   if(MODE!=='central') db.collection('photo').onSnapshot(q=>{ { const m=new Map(q.docs.map(d=>[d.id,(d.data()||{}).d||''])); S.photoKeep.forEach((t,pid)=>{ if(m.has(pid)) S.photoKeep.delete(pid); else if(Date.now()-t<120000&&S.photos.get(pid)) m.set(pid,S.photos.get(pid)); else S.photoKeep.delete(pid); }); S.photos=m; } if(S.loaded&&(S.view==='stu'||S.view==='pay')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); },e=>{ S.phErr=String((e&&e.message)||e).slice(0,80); });
   if(MODE!=='central') db.collection('att').onSnapshot(q=>{ if(S.pending>0&&S.loaded) return; S.att=new Map(q.docs.map(d=>[d.id,d.data()])); if(S.loaded&&(S.view==='att'||S.view==='dash')) render(); },()=>{});

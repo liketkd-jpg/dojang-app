@@ -374,7 +374,7 @@ function paintAcct(){
   h+='<div class="note">직접 입력 항목(급여·임대료 등)은 본부에 입력한 값만 쓰고, 도장 앱의 같은 항목은 합치지 않습니다. 수입과 나머지 지출은 도장 앱에서 자동으로 가져옵니다.</div><div id="amsg" class="empty"></div>';
   $('acct').innerHTML=h;
 }
-function amsg(t,bad){ var e=$('amsg'); if(e){ e.textContent=t; e.className='empty'+(bad?' warn':''); } }
+function amsg(t,bad){ var e=$('amsg'); if(e){ e.textContent=t; e.className='empty'+(bad?' warn':''); } if(t) toast(t,bad); }
 $('acct').addEventListener('click',async function(e){
   var t=e.target;
   if(t.id==='ay-'){ AY--; paintAcct(); paintSettle(); return; } if(t.id==='ay+'){ AY++; paintAcct(); paintSettle(); return; }

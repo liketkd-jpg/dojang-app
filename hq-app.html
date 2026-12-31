@@ -90,11 +90,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 </div>
 <div id="app" class="hide">
  <header class="mbrand"><svg class="kk-mark" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#0d1424"/><path d="M14 10v24" stroke="#e7cf91" stroke-width="4.2" stroke-linecap="round"/><path d="M15 23.5L27.5 11" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/><path d="M18 24.5L30.5 34" stroke="#e7cf91" stroke-width="4.2" stroke-linecap="round"/></svg><div class="kk-word"><strong class="kk-dj">국가대표용인대태권도</strong><div class="kk-row"><em class="kk-branch">도장본부</em><b>KICKSTART<i>UP</i></b></div></div><span class="sp"></span><button class="hbtn" id="bk">백업</button><button class="hbtn" id="rf">새로고침</button><button class="hbtn" id="lo">로그아웃</button></header>
- <nav class="tabs" id="tabs"><button class="on" data-t="glance">한눈에</button><button data-t="stat">통계</button><button data-t="acct">회계</button><button data-t="settle">결산</button><button data-t="close">마감</button><button data-t="d1" data-c style="--c:var(--dj0)">아크리아점</button><button data-t="d2" data-c style="--c:var(--dj1)">에스파이브점</button><button data-t="d3" data-c style="--c:var(--dj2)">글로벌점</button><button data-t="d4" data-c style="--c:var(--dj3)">아라점</button></nav>
+ <nav class="tabs" id="tabs"><button class="on" data-t="glance">한눈에</button><button data-t="stat">통계</button><button data-t="acct">회계</button><button data-t="budget">예산</button><button data-t="settle">결산</button><button data-t="close">마감</button><button data-t="d1" data-c style="--c:var(--dj0)">아크리아점</button><button data-t="d2" data-c style="--c:var(--dj1)">에스파이브점</button><button data-t="d3" data-c style="--c:var(--dj2)">글로벌점</button><button data-t="d4" data-c style="--c:var(--dj3)">아라점</button></nav>
  <div id="frames" class="hide"></div>
  <main id="acctmain" class="hide"><div id="acct"></div></main>
  <main id="settlemain" class="hide"><div id="settle"></div></main>
  <main id="glancemain"><div id="glance"></div></main>
+ <main id="budgetmain" class="hide"><div id="budget"></div></main>
  <main id="closemain" class="hide"><div id="close"></div></main>
  <main id="statmain" class="hide">
   <div class="note">네 도장의 수납 명단에서 읽어 온 숫자입니다. 이 통계 탭에서는 아무것도 고칠 수 없습니다. 도장 탭은 그 도장의 전체 앱이며, 거기서는 원장님과 같게 입력·수정할 수 있습니다. 입금액은 수납 명단에 적힌 금액이며, 월 정산·지출 항목은 아직 포함하지 않았습니다.</div>
@@ -229,6 +230,15 @@ function hqShare(total,w){
   for(var k=0;k<rem;k++) out[ord[k%n].i]++;
   return out;
 }
+/* 예산 대비 실적: bud={항목id:월 예산}, r=hqAcct 결과, m=월 → 항목별 이번 달·올해 누계 */
+var HQ_AUTO_BUD=[['e5','심사/대회접수비'],['e6','용품비'],['e7','주유비'],['e9','식비'],['e10','문구 용품'],['e15','카드수수료'],['e17','교육비환불'],['e18','광고비'],['e21','생활용품'],['e22','음료·간식'],['e23','차량용품'],['e20','기타']];
+function hqBudIds(){ return HQ_MAN.map(function(m){return m.id;}).concat(HQ_AUTO_BUD.map(function(a){return a[0];})); }
+function hqBudName(i,r){ var f=HQ_MAN.filter(function(m){return m.id===i;})[0]; if(f) return f.name; f=HQ_AUTO_BUD.filter(function(a){return a[0]===i;})[0]; if(f) return f[1]; return (r&&r.name&&r.name[i])||i; }
+function hqBudgetRows(bud,r,m){
+  var ids={}; Object.keys(bud||{}).forEach(function(k){ ids[k]=1; }); Object.keys(r.auto).forEach(function(k){ ids[k]=1; }); Object.keys(r.man).forEach(function(k){ ids[k]=1; });
+  return Object.keys(ids).map(function(i){ var a=r.auto[i]||hqMk(), mm=r.man[i]||hqMk(), act=(a[m]||0)+(mm[m]||0), ytd=0; for(var k=1;k<=m;k++) ytd+=(a[k]||0)+(mm[k]||0);
+    var b=+(bud||{})[i]||0; return {id:i,name:hqBudName(i,r),bud:b,act:Math.round(act),ytdBud:b*m,ytdAct:Math.round(ytd)}; });
+}
 var HQ_SK=[['act','재원','명'],['rest','휴관','명'],['unpaid','미납','명'],['pi1','수련비 입금','원'],['inc','수입','원'],['ex','지출','원']];
 /* 마감 때 찍어 둔 값(snap)과 지금 값(now)이 다른 곳 */
 function hqSnapDiff(snap,now){
@@ -236,12 +246,12 @@ function hqSnapDiff(snap,now){
     HQ_SK.forEach(function(k){ var a=+s[k[0]]||0, b=+n[k[0]]||0; if(a!==b) out.push({d:d,k:k[0],label:k[1],unit:k[2],was:a,now:b}); }); });
   return out;
 }
-if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ,hqMonthSum,hqSnapDiff,hqUnpaid,hqPlan,hqShare};
+if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ,hqMonthSum,hqSnapDiff,hqUnpaid,hqPlan,hqShare,hqBudgetRows,hqBudIds};
 
 (function(){
 var SB_URL='https://wymlxstqeeygswyywakd.supabase.co', SB_KEY='sb_publishable_ricN_5WXc2Yerro03tbcbA_Or7FdQWE';
 var c=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-var $=function(i){return document.getElementById(i);}, IDX=null, MON=[], cur=0, ACCT={v:1,entries:[]}, AY=new Date().getFullYear(), AD='all', CL={v:1,months:{},log:[]}, LASTBK=null;
+var $=function(i){return document.getElementById(i);}, IDX=null, MON=[], cur=0, ACCT={v:1,entries:[]}, AY=new Date().getFullYear(), AD='all', CL={v:1,months:{},log:[]}, LASTBK=null, BD={v:1,y:{}}, BDS='all', BM=new Date().getMonth()+1;
 var won=function(n){ return (n||0).toLocaleString('ko-KR')+'원'; };
 var esc=function(t){ return String(t).replace(/[&<>"]/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m];}); };
 function say(t){ $('msg').textContent=t||''; }
@@ -252,7 +262,7 @@ async function isOwner(email){
 async function fetchAll(){
   var out=[], from=0, step=1000;
   for(;;){
-    var r=await c.from('docs').select('dojang,path,data,updated_at').in('dojang',['d1','d2','d3','d4','hq']).or('path.like.pay/*,path.like.tx/*,path.like.months/*,path.eq.meta/students,path.eq.config/main,path.eq.acct/main,path.eq.payroll/main,path.eq.close/main,path.eq.meta/lastbackup').order('dojang').order('path').range(from,from+step-1);
+    var r=await c.from('docs').select('dojang,path,data,updated_at').in('dojang',['d1','d2','d3','d4','hq']).or('path.like.pay/*,path.like.tx/*,path.like.months/*,path.eq.meta/students,path.eq.config/main,path.eq.acct/main,path.eq.payroll/main,path.eq.close/main,path.eq.meta/lastbackup,path.eq.budget/main').order('dojang').order('path').range(from,from+step-1);
     if(r.error) throw r.error; out=out.concat(r.data||[]); if((r.data||[]).length<step) break; from+=step;
   }
   return out;
@@ -260,9 +270,9 @@ async function fetchAll(){
 async function load(){
   $('cards').innerHTML='<div class="empty">불러오는 중입니다…</div>';
   try{
-    var RAW=await fetchAll(); IDX=hqIndex(RAW); ACCT={v:1,entries:[]}; RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='acct/main'&&r.data&&Array.isArray(r.data.entries)) ACCT=r.data; }); CL={v:1,months:{},log:[]}; LASTBK=null; RAW.forEach(function(r){ if(r.dojang!=='hq'||!r.data) return; if(r.path==='close/main'){ CL={v:1,months:r.data.months||{},log:r.data.log||[]}; } else if(r.path==='meta/lastbackup'){ LASTBK=r.data; } }); RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='payroll/main'&&r.data&&Array.isArray(r.data.employees)){ var PP=hqPayroll(r.data); ACCT.payroll={tot:PP.tot,at:r.updated_at,live:true}; } }); MON=hqMonths(IDX);
+    var RAW=await fetchAll(); IDX=hqIndex(RAW); ACCT={v:1,entries:[]}; RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='acct/main'&&r.data&&Array.isArray(r.data.entries)) ACCT=r.data; }); CL={v:1,months:{},log:[]}; LASTBK=null; BD={v:1,y:{}}; RAW.forEach(function(r){ if(r.dojang!=='hq'||!r.data) return; if(r.path==='close/main'){ CL={v:1,months:r.data.months||{},log:r.data.log||[]}; } else if(r.path==='meta/lastbackup'){ LASTBK=r.data; } else if(r.path==='budget/main'){ BD={v:1,y:r.data.y||{}}; } }); RAW.forEach(function(r){ if(r.dojang==='hq'&&r.path==='payroll/main'&&r.data&&Array.isArray(r.data.employees)){ var PP=hqPayroll(r.data); ACCT.payroll={tot:PP.tot,at:r.updated_at,live:true}; } }); MON=hqMonths(IDX);
     var now=new Date(), nm=now.getFullYear()*100+now.getMonth()+1, k=MON.length-1;
-    while(k>0&&MON[k]>nm) k--; cur=Math.max(0,k); paint(); paintGlance(); paintAcct(); paintSettle(); paintClose();
+    while(k>0&&MON[k]>nm) k--; cur=Math.max(0,k); paint(); paintGlance(); paintAcct(); paintSettle(); paintBudget(); paintClose();
   }catch(e){ $('cards').innerHTML='<div class="empty warn">자료를 불러오지 못했습니다. 인터넷을 확인하고 새로고침을 눌러 주세요.</div>'; $('glance').innerHTML='<div class="empty warn">자료를 불러오지 못했습니다. 인터넷을 확인하고 새로고침을 눌러 주세요.</div>'; }
 }
 function ago(t){ if(!t) return '기록 없음'; var d=new Date(t); return isNaN(d)?'기록 없음':(d.getMonth()+1)+'월 '+d.getDate()+'일 '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
@@ -317,7 +327,7 @@ var APPS={d1:'acria-app.html',d2:'espive-app.html',d3:'global-app.html',d4:'ara-
 $('tabs').addEventListener('click',function(e){
   var b=e.target.closest('button'); if(!b) return; var t=b.getAttribute('data-t');
   Array.prototype.forEach.call($('tabs').children,function(x){ x.classList.toggle('on',x===b); });
-  var MAINS={glance:'glancemain',stat:'statmain',acct:'acctmain',settle:'settlemain',close:'closemain'}, isMain=!!MAINS[t];
+  var MAINS={glance:'glancemain',stat:'statmain',acct:'acctmain',settle:'settlemain',budget:'budgetmain',close:'closemain'}, isMain=!!MAINS[t];
   Object.keys(MAINS).forEach(function(k){ $(MAINS[k]).classList.toggle('hide',k!==t); }); $('frames').classList.toggle('hide',isMain);
   if(isMain) return;
   var f=document.getElementById('fr_'+t);
@@ -393,7 +403,7 @@ function paintAcct(){
 function amsg(t,bad){ var e=$('amsg'); if(e){ e.textContent=t; e.className='empty'+(bad?' warn':''); } if(t) toast(t,bad); }
 $('acct').addEventListener('click',async function(e){
   var t=e.target;
-  if(t.id==='ay-'){ AY--; paintAcct(); paintSettle(); return; } if(t.id==='ay+'){ AY++; paintAcct(); paintSettle(); return; }
+  if(t.id==='ay-'){ AY--; paintAcct(); paintSettle(); paintBudget(); return; } if(t.id==='ay+'){ AY++; paintAcct(); paintSettle(); paintBudget(); return; }
   var ch=t.closest('[data-d]'); if(ch&&ch.parentNode.id==='adc'){ AD=ch.getAttribute('data-d'); paintAcct(); return; }
   var bk=ACCT.entries.slice();
   try{
@@ -473,7 +483,7 @@ function paintSettle(){
 }
 $('settle').addEventListener('click',function(e){
   var t=e.target;
-  if(t.id==='sy-'){ AY--; paintSettle(); paintAcct(); return; } if(t.id==='sy+'){ AY++; paintSettle(); paintAcct(); return; }
+  if(t.id==='sy-'){ AY--; paintSettle(); paintAcct(); paintBudget(); return; } if(t.id==='sy+'){ AY++; paintSettle(); paintAcct(); paintBudget(); return; }
   var ch=t.closest('[data-d]'); if(ch&&ch.parentNode.id==='sdc'){ SD=ch.getAttribute('data-d'); paintSettle(); return; }
   if(t.id==='sdl'){ var txt='\ufeff'+(window.__csv||[]).map(function(r){ return r.map(function(v){ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(','); }).join('\r\n');
     var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})); a.download='결산_'+AY+'_'+(SD==='all'?'전체':SD)+'.csv'; document.body.appendChild(a); a.click(); a.remove(); }
@@ -498,6 +508,9 @@ function paintGlance(){
     if(p.has&&p.act-n.act>=3) al.push(esc(d[1])+': 재원이 전월보다 '+(p.act-n.act)+'명 줄었습니다.');
     var ds=daysAgo(IDX[d[0]].upd); if(ds!=null&&ds>=7) al.push(esc(d[1])+': 마지막 저장이 '+ds+'일 전입니다. 입력이 멈춘 것은 아닌지 확인해 보세요.'); });
   if(T.unpaid>0) al.push('수련비 미납 '+T.unpaid+'명 — '+HQ_DOJ.filter(function(d){return N[d[0]].has&&N[d[0]].unpaid>0;}).map(function(d){ return esc(d[1])+' '+N[d[0]].unpaid+'명'; }).join(', ')+'.');
+  var ov=[]; HQ_DOJ.forEach(function(d){ if(!N[d[0]].has) return; var by=(BD.y[Y]||{})[d[0]]||{}; if(!Object.keys(by).length) return;
+    hqBudgetRows(by,hqAcct(IDX[d[0]],Y,d[0],ACCT.entries,(ACCT.payroll&&ACCT.payroll.tot)||null),M).forEach(function(x){ if(x.bud>0&&x.act>x.bud) ov.push(d[1]+' '+x.name+' '+Math.round(x.act/x.bud*100)+'%'); }); });
+  if(ov.length) al.push(M+'월 예산을 넘은 항목: '+esc(ov.slice(0,5).join(', '))+(ov.length>5?' 외 '+(ov.length-5)+'건':'')+'. 예산 탭에서 확인해 주세요.');
   var chg=[]; Object.keys(CL.months).forEach(function(k){ if(hqSnapDiff(CL.months[k].snap,sumNow(+k)).length) chg.push((+k%100)+'월'); });
   if(chg.length) al.push(chg.join(', ')+' 마감 뒤에 숫자가 바뀌었습니다. 마감 탭에서 내용을 확인해 주세요.');
   var nowYM=new Date().getFullYear()*100+new Date().getMonth()+1, lastOpen=MON.filter(function(m){ return m<nowYM&&!CL.months[m]; }).pop();
@@ -613,6 +626,47 @@ $('close').addEventListener('click',async function(e){
     if(CL.log.length>300) CL.log=CL.log.slice(-300);
     await saveClose(); paintClose(); paintGlance(); toast('저장했습니다.');
   }catch(err){ CL=JSON.parse(bk); paintClose(); toast('저장하지 못했습니다. 인터넷 또는 저장 권한을 확인해 주세요.',true); }
+});
+
+/* ---------- 예산 대비 실적 ---------- */
+async function saveBudget(){
+  var r=await c.from('docs').upsert({dojang:'hq',path:'budget/main',data:BD,updated_at:new Date().toISOString()},{onConflict:'dojang,path'});
+  if(r.error) throw r.error;
+}
+function paintBudget(){
+  if(!IDX) return;
+  var ids=HQ_DOJ.map(function(d){return d[0];}), ds=BDS==='all'?ids:[BDS], one=BDS!=='all', Y=AY, m=BM, by=BD.y[Y]||{}, rows={}, order=[];
+  ds.forEach(function(d){
+    var bud=JSON.parse(JSON.stringify(by[d]||{})); if(one) hqBudIds().forEach(function(i){ if(bud[i]==null) bud[i]=0; });
+    hqBudgetRows(bud,acctOf(d),m).forEach(function(x){ var t=rows[x.id]; if(!t){ t=rows[x.id]={id:x.id,name:x.name,bud:0,act:0,ytdBud:0,ytdAct:0}; order.push(x.id); }
+      t.bud+=x.bud; t.act+=x.act; t.ytdBud+=x.ytdBud; t.ytdAct+=x.ytdAct; }); });
+  var pri=hqBudIds(); order.sort(function(a,b){ var x=pri.indexOf(a), y=pri.indexOf(b); return (x<0?99:x)-(y<0?99:y); });
+  var list=order.map(function(i){ return rows[i]; }).filter(function(x){ return one||x.bud||x.act||x.ytdAct; });
+  var tb=0, ta=0, yb=0, ya=0, over=0; list.forEach(function(x){ tb+=x.bud; ta+=x.act; yb+=x.ytdBud; ya+=x.ytdAct; if(x.bud>0&&x.act>x.bud) over++; });
+  var pc=function(a,b){ return b>0?Math.round(a/b*100)+'%':'-'; };
+  var h='<div class="bar"><button class="mbtn" id="by-">◀</button><h2>'+Y+'년 예산 대비 실적</h2><button class="mbtn" id="by+">▶</button><span class="sp"></span><select id="bm" class="mbtn">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(k){ return '<option value="'+k+'"'+(k===m?' selected':'')+'>'+k+'월 기준</option>'; }).join('')+'</select></div>';
+  h+='<div class="chips" id="bdc"><button class="chip'+(BDS==='all'?' bad':'')+'" data-d="all">전체</button>'+HQ_DOJ.map(function(d,i){ return '<button class="chip'+(BDS===d[0]?' bad':'')+'" data-d="'+d[0]+'"><i class="dot" style="background:'+COL[i]+'"></i>'+esc(d[1])+'</button>'; }).join('')+'</div>';
+  h+='<div class="kpis" style="margin-top:12px"><div class="kpi"><span>'+m+'월 예산</span><b>'+Math.round(tb/10000).toLocaleString('ko-KR')+'<small>만원</small></b></div><div class="kpi"><span>'+m+'월 실적</span><b>'+Math.round(ta/10000).toLocaleString('ko-KR')+'<small>만원</small></b></div><div class="kpi'+(tb>0&&ta>tb?' warn':'')+'"><span>사용률</span><b>'+pc(ta,tb)+'</b></div><div class="kpi'+(over?' warn':'')+'"><span>예산 초과 항목</span><b>'+over+'<small>개</small></b></div></div>';
+  h+='<div class="sec"><h3>'+(one?esc(HQ_DOJ.filter(function(d){return d[0]===BDS;})[0][1]):'네 도장 합계')+' · 항목별</h3>'+(one?'<p class="hint">「월 예산」 칸에 한 달 예산을 적고 다른 곳을 누르면 저장됩니다. 비우면 예산이 없는 것으로 봅니다. 예산은 올해 모든 달에 같게 적용됩니다.</p>':'<p class="hint">예산 입력은 위에서 도장 하나를 골라서 하세요. 지금은 네 도장 합계를 보여 줍니다.</p>')+
+   '<div class="tw"><table class="tt ex"><thead><tr><th class="l">항목</th><th>월 예산</th><th>'+m+'월 실적</th><th>차이</th><th>사용률</th><th>'+m+'월까지 누계 예산</th><th>누계 실적</th><th>누계 사용률</th></tr></thead><tbody>'+
+   (list.length?list.map(function(x){ var bad=x.bud>0&&x.act>x.bud, nob=!x.bud&&x.act>0, yb2=x.bud>0&&x.ytdAct>x.ytdBud;
+     return '<tr><td class="l">'+esc(x.name)+(bad?' <small class="tag" style="color:var(--bad)">초과</small>':nob?' <small class="tag">예산 없음</small>':'')+'</td><td>'+(one?'<input class="cell" inputmode="numeric" data-bd="'+x.id+'" value="'+(x.bud||'')+'" placeholder="-">':AMO(x.bud))+'</td><td>'+AMO(x.act)+'</td><td'+(bad?' class="warn"':'')+'>'+(x.bud?(x.bud-x.act<0?'−':'')+AMO(Math.abs(x.bud-x.act)):'-')+'</td><td'+(bad?' class="warn"':'')+'>'+pc(x.act,x.bud)+'</td><td>'+AMO(x.ytdBud)+'</td><td>'+AMO(x.ytdAct)+'</td><td'+(yb2?' class="warn"':'')+'>'+pc(x.ytdAct,x.ytdBud)+'</td></tr>'; }).join('')+
+   '<tr class="sum"><td class="l">합계</td><td>'+AMO(tb)+'</td><td>'+AMO(ta)+'</td><td>'+(tb?(tb-ta<0?'−':'')+AMO(Math.abs(tb-ta)):'-')+'</td><td>'+pc(ta,tb)+'</td><td>'+AMO(yb)+'</td><td>'+AMO(ya)+'</td><td>'+pc(ya,yb)+'</td></tr>':'<tr><td class="l" colspan="8">표시할 항목이 없습니다. 도장을 골라 예산을 입력해 보세요.</td></tr>')+'</tbody></table></div></div>';
+  h+='<div class="note">실적은 회계 탭과 같은 기준입니다(도장 앱에서 가져온 지출 + 본부에서 입력한 지출). 직원 급여는 급여 앱 값이 들어옵니다. 사용률이 100%를 넘으면 「초과」로 표시되고 한눈에 화면 알림에도 나옵니다.</div>';
+  $('budget').innerHTML=h;
+}
+$('budget').addEventListener('click',function(e){
+  var t=e.target; if(!t) return;
+  if(t.id==='by-'){ AY--; paintBudget(); paintAcct(); paintSettle(); return; } if(t.id==='by+'){ AY++; paintBudget(); paintAcct(); paintSettle(); return; }
+  var ch=t.closest&&t.closest('[data-d]'); if(ch&&ch.parentNode.id==='bdc'){ BDS=ch.getAttribute('data-d'); paintBudget(); }
+});
+$('budget').addEventListener('change',async function(e){
+  var t=e.target; if(!t) return;
+  if(t.id==='bm'){ BM=+t.value; paintBudget(); return; }
+  var id=t.getAttribute&&t.getAttribute('data-bd'); if(!id||BDS==='all') return;
+  var v=parseInt((t.value||'').replace(/[^0-9]/g,''),10)||0, bk=JSON.stringify(BD);
+  try{ var y=(BD.y[AY]=BD.y[AY]||{}), d=(y[BDS]=y[BDS]||{}); if(v>0) d[id]=v; else delete d[id]; await saveBudget(); paintBudget(); paintGlance(); toast('저장했습니다.'); }
+  catch(err){ BD=JSON.parse(bk); paintBudget(); toast('저장하지 못했습니다. 인터넷 또는 저장 권한을 확인해 주세요.',true); }
 });
 $('rf').onclick=load;
 $('lo').onclick=async function(){ await c.auth.signOut(); $('frames').innerHTML=''; $('app').classList.add('hide'); $('login').classList.remove('hide'); };

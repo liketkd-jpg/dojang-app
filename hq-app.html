@@ -220,6 +220,15 @@ function hqPlan(mode,amt,st,n){
   else { if(!(n>=1)||st+n-1>12) return out; var base=Math.floor(amt/n), rem=amt-base*n; for(var k=0;k<n;k++) out.push({m:st+k,a:base+(k===n-1?rem:0)}); }
   return out;
 }
+/* 공통 비용 배분: 합계가 정확히 맞게 정수로 나눔 (가중치가 모두 0이면 균등) */
+function hqShare(total,w){
+  total=Math.round(total); var n=w.length, sw=0; w.forEach(function(x){ sw+=Math.max(0,+x||0); });
+  var ww=sw>0?w.map(function(x){ return Math.max(0,+x||0); }):w.map(function(){ return 1; }); sw=sw>0?sw:n;
+  var out=ww.map(function(x){ return Math.floor(total*x/sw); }), used=out.reduce(function(a,b){return a+b;},0), rem=total-used;
+  var ord=ww.map(function(x,i){ return {i:i,f:total*x/sw-out[i]}; }).sort(function(a,b){ return b.f-a.f||a.i-b.i; });
+  for(var k=0;k<rem;k++) out[ord[k%n].i]++;
+  return out;
+}
 var HQ_SK=[['act','재원','명'],['rest','휴관','명'],['unpaid','미납','명'],['pi1','수련비 입금','원'],['inc','수입','원'],['ex','지출','원']];
 /* 마감 때 찍어 둔 값(snap)과 지금 값(now)이 다른 곳 */
 function hqSnapDiff(snap,now){
@@ -227,7 +236,7 @@ function hqSnapDiff(snap,now){
     HQ_SK.forEach(function(k){ var a=+s[k[0]]||0, b=+n[k[0]]||0; if(a!==b) out.push({d:d,k:k[0],label:k[1],unit:k[2],was:a,now:b}); }); });
   return out;
 }
-if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ,hqMonthSum,hqSnapDiff,hqUnpaid,hqPlan};
+if(typeof module!=='undefined') module.exports={hqAcct,HQ_MAN,hqFlow,hqIndex,hqCalc,hqMonths,HQ_DOJ,hqMonthSum,hqSnapDiff,hqUnpaid,hqPlan,hqShare};
 
 (function(){
 var SB_URL='https://wymlxstqeeygswyywakd.supabase.co', SB_KEY='sb_publishable_ricN_5WXc2Yerro03tbcbA_Or7FdQWE';
@@ -371,6 +380,13 @@ function paintAcct(){
     if(list.length) h+='<div class="sec"><h3>예전 방식 연간 지출 (12개월로 나눔)</h3><p class="hint">이전에 입력한 연간 금액입니다. 새로 입력할 때는 위 「총액을 나눠서」를 쓰세요.</p>'+
      (list.length?'<table class="tt"><thead><tr><th>항목</th><th>연간 금액</th><th>월 환산</th><th></th></tr></thead><tbody>'+list.map(function(e){ var mm=HQ_MAN.filter(function(x){return x.id===e.i;})[0]; return '<tr><td>'+esc(mm?mm.name:e.i)+'</td><td>'+AMO(e.a)+'</td><td>'+AMO(e.a/12)+'</td><td><button class="mbtn" data-del="'+e.id+'">삭제</button></td></tr>'; }).join('')+'</tbody></table>':'')+'</div>';
   }
+  if(!one){
+    var copts=HQ_MAN.map(function(m){ return '<option value="'+m.id+'">'+esc(m.name)+'</option>'; }).join(''), cmo='';
+    for(var q3=1;q3<=12;q3++) cmo+='<option value="'+q3+'">'+q3+'월부터</option>';
+    h+='<div class="sec"><h3>공통 비용 네 도장에 나누기</h3><p class="hint">본부에서 한 번에 내는 비용(세무관리비, 차량 할부 등)을 네 도장에 자동으로 나눠 넣습니다. 도장별 칸에 들어가며, 나중에 도장을 골라서 달마다 고칠 수 있습니다.</p>'+
+     '<div class="frm"><select id="cmI">'+copts+'</select><select id="cmM"><option value="same">매월 같은 금액</option><option value="split">총액을 나눠서</option></select><input id="cmA" inputmode="numeric" placeholder="금액(원)"><select id="cmS">'+cmo+'</select><input id="cmN" inputmode="numeric" value="12" style="width:70px" aria-label="개월 수"><span class="hint" style="align-self:center;margin:0">개월</span><select id="cmW"><option value="eq">네 도장 똑같이</option><option value="act">재원 인원 비율로</option></select><button class="mbtn" id="cmAdd">네 도장에 나누기</button></div>'+
+     '<p class="hint">「재원 인원 비율로」는 가장 최근 달의 재원 인원을 기준으로 합니다. 나눠 떨어지지 않는 금액은 원 단위까지 합계가 정확히 맞게 배분합니다.</p></div>';
+  }
   h+='<div class="note">직접 입력 항목(급여·임대료 등)은 본부에 입력한 값만 쓰고, 도장 앱의 같은 항목은 합치지 않습니다. 수입과 나머지 지출은 도장 앱에서 자동으로 가져옵니다.</div><div id="amsg" class="empty"></div>';
   $('acct').innerHTML=h;
 }
@@ -390,6 +406,18 @@ $('acct').addEventListener('click',async function(e){
       pl.forEach(function(x){ ACCT.entries.forEach(function(e){ if(e.d===AD&&e.i===rpi&&e.y===AY&&e.m===x.m&&(+e.a||0)>0) ow++; }); });
       if(!confirm(nm+' '+pl[0].m+'월~'+pl[pl.length-1].m+'월 ('+pl.length+'개월)에 '+(rpm==='same'?'매월 '+rpa.toLocaleString('ko-KR')+'원씩':'총 '+rpa.toLocaleString('ko-KR')+'원을 나눠서 (매월 약 '+pl[0].a.toLocaleString('ko-KR')+'원)')+' 입력합니다.'+(ow?' 이미 적힌 '+ow+'칸은 새 금액으로 바뀝니다.':'')+' 진행할까요?')) return;
       pl.forEach(function(x){ setCell(AD,rpi,x.m,x.a); }); await saveAcct(); paintAcct(); amsg(nm+' '+pl.length+'개월을 채웠습니다.'+(rpi==='m1'?' (급여 앱 값이 있는 달은 급여 앱 값이 우선합니다.)':'')); }
+    else if(t.id==='cmAdd'){
+      var ci=$('cmI').value, cm2=$('cmM').value, ca=parseInt(($('cmA').value||'').replace(/[^0-9]/g,''),10)||0, cs=+$('cmS').value, cn=parseInt($('cmN').value,10)||0, cw=$('cmW').value;
+      if(!(ca>0)){ amsg('금액을 숫자로 적어 주세요.',true); return; }
+      if(cm2==='split'&&cn<2){ amsg('나눌 개월 수를 2 이상으로 적어 주세요.',true); return; }
+      if(cm2==='split'&&cs+cn-1>12){ amsg('올해는 12월까지만 입력됩니다. 시작 달을 앞당기거나 개월 수를 줄여 주세요.',true); return; }
+      var cp=hqPlan(cm2,ca,cs,cn), cname=(HQ_MAN.filter(function(x){return x.id===ci;})[0]||{}).name||ci, ids=HQ_DOJ.map(function(d){return d[0];});
+      var wts=ids.map(function(d){ if(cw!=='act') return 1; var k=MON.length-1, nm=new Date().getFullYear()*100+new Date().getMonth()+1; while(k>0&&MON[k]>nm) k--; return MON.length?hqCalc(IDX[d],MON[k]).act:0; });
+      var sh0=hqShare(cp[0].a,wts), cow=0;
+      cp.forEach(function(x){ ids.forEach(function(d){ ACCT.entries.forEach(function(e){ if(e.d===d&&e.i===ci&&e.y===AY&&e.m===x.m&&(+e.a||0)>0) cow++; }); }); });
+      if(!confirm(cname+' '+cp[0].m+'월~'+cp[cp.length-1].m+'월 ('+cp.length+'개월)을 네 도장에 나눕니다.\n'+cp[0].m+'월 배분: '+HQ_DOJ.map(function(d,i){ return d[1]+' '+sh0[i].toLocaleString('ko-KR')+'원'; }).join(', ')+(cow?'\n이미 적힌 '+cow+'칸은 새 금액으로 바뀝니다.':'')+'\n진행할까요?')) return;
+      cp.forEach(function(x){ var sh=hqShare(x.a,wts); ids.forEach(function(d,i){ setCell(d,ci,x.m,sh[i]); }); });
+      await saveAcct(); paintAcct(); amsg(cname+' '+cp.length+'개월을 네 도장에 나눠 채웠습니다.'); }
     else if(t.id==='anAdd'){ var v=parseInt(($('anA').value||'').replace(/[^0-9]/g,''),10)||0; if(!(v>0)){ amsg('연간 금액을 숫자로 적어 주세요.',true); return; }
       ACCT.entries.push({id:Date.now().toString(36),d:AD,i:$('anI').value,y:AY,m:0,a:v}); await saveAcct(); paintAcct(); amsg('저장했습니다.'); }
     else if(t.getAttribute&&t.getAttribute('data-del')){ var id=t.getAttribute('data-del'); ACCT.entries=ACCT.entries.filter(function(x){ return x.id!==id; }); await saveAcct(); paintAcct(); amsg('삭제했습니다.'); }
